@@ -209,4 +209,17 @@ if [[ "${APPS_RC}" -ne 0 ]]; then
     exit 1
 fi
 
+# ── Comptes de démonstration ─────────────────────────────────────────────────
+# Active les TEST_<ROLE> livrés inactifs par V__007, avec le mot de passe
+# <UTILISATEUR>#123 (convention DEMO du responsable), et crée TEST_NO_ROLE,
+# TEST_INACTIVE et TEST_DBA_RSSI. Indépendant du parc : le script se lance
+# aussi seul, et se rejoue sans erreur. Il refuse une base qui n'est pas DEMO.
+log "Comptes de démonstration de l'application..."
+USERS_RC=0
+sqlcl_run "${DB_CONN}" "${SCRIPT_DIR}/demo_security_accounts.sql" || USERS_RC=$?
+if [[ "${USERS_RC}" -ne 0 ]]; then
+    echo "ERREUR: la pose des comptes de demonstration a echoue (code ${USERS_RC})." >&2
+    exit 1
+fi
+
 log "Terminé. Assertions : ./fixtures/check_baseline.sh ${DB_CONN}"

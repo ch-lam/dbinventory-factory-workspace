@@ -40,8 +40,13 @@ app DBINVENTORY (
         timestampTimeZone: DS
     }
     authentication {
-        scheme: @oracle-apex-accounts
+        scheme: @dbinventory-accounts
         publicUser: APEX_PUBLIC_USER
+    }
+    authorization {
+        scheme: @any-role
+        sourceForRoleOrGroupSchemes: authenticationScheme
+        runOnPublicPages: false
     }
     sessionStateProtection {
         checksumSalt: BC72674FEB83934BF4C48B36DA78DDA7A10714B639EFA632CA2F6077C2F6300D

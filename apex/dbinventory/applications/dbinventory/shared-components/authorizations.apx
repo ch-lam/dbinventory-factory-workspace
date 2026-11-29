@@ -1,11 +1,219 @@
 authorization administration-rights (
     name: Administration Rights
-    type: plSqlFunctionBody
+    type: isInRoleOrGroup
     settings {
-        plsqlFunctionBody: return true;
+        type: custom
+        names: [
+            ADMIN
+        ]
     }
     error {
-        errorMessage: Insufficient privileges, user is not an Administrator
+        errorMessage: Accès refusé : cette page est réservée au rôle ADMIN.
+    }
+    advanced {
+        evaluationType: perSession
+    }
+    comments {
+        comments: Administration and pages 10000 to 10016, and their menu entries. The role codes are the dynamic groups enabled at sign-in by pkg_dbinv_security.post_authenticate.
     }
 )
 
+authorization any-role (
+    name: Any Role
+    type: isInRoleOrGroup
+    settings {
+        type: custom
+        names: [
+            INFRA
+            DBA
+            RSSI
+            DPO
+            ADMIN
+        ]
+    }
+    error {
+        errorMessage: Accès refusé : aucun rôle. Votre compte n'appartient à aucun groupe de dbInventory ; demandez à un administrateur de vous y ajouter.
+    }
+    advanced {
+        evaluationType: perSession
+    }
+    comments {
+        comments: Authorization of the whole application (application.apx). Every role reads every business page; signed in without a role, nothing opens.
+    }
+)
+
+authorization role-infra (
+    name: Role INFRA
+    type: isInRoleOrGroup
+    settings {
+        type: custom
+        names: [
+            INFRA
+        ]
+    }
+    error {
+        errorMessage: Accès refusé : réservé au rôle INFRA.
+    }
+    advanced {
+        evaluationType: perSession
+    }
+)
+
+authorization role-dba (
+    name: Role DBA
+    type: isInRoleOrGroup
+    settings {
+        type: custom
+        names: [
+            DBA
+        ]
+    }
+    error {
+        errorMessage: Accès refusé : réservé au rôle DBA.
+    }
+    advanced {
+        evaluationType: perSession
+    }
+)
+
+authorization role-rssi (
+    name: Role RSSI
+    type: isInRoleOrGroup
+    settings {
+        type: custom
+        names: [
+            RSSI
+        ]
+    }
+    error {
+        errorMessage: Accès refusé : réservé au rôle RSSI.
+    }
+    advanced {
+        evaluationType: perSession
+    }
+)
+
+authorization role-dpo (
+    name: Role DPO
+    type: isInRoleOrGroup
+    settings {
+        type: custom
+        names: [
+            DPO
+        ]
+    }
+    error {
+        errorMessage: Accès refusé : réservé au rôle DPO.
+    }
+    advanced {
+        evaluationType: perSession
+    }
+)
+
+authorization role-admin (
+    name: Role ADMIN
+    type: isInRoleOrGroup
+    settings {
+        type: custom
+        names: [
+            ADMIN
+        ]
+    }
+    error {
+        errorMessage: Accès refusé : réservé au rôle ADMIN.
+    }
+    advanced {
+        evaluationType: perSession
+    }
+    comments {
+        comments: Same test as administration-rights, which keeps guarding the Administration pages; this one is for any other ADMIN-only component.
+    }
+)
+
+authorization can-request-derogation (
+    name: Can Request Derogation
+    type: isInRoleOrGroup
+    settings {
+        type: custom
+        names: [
+            DBA
+        ]
+    }
+    error {
+        errorMessage: Accès refusé : seul le rôle DBA peut demander une dérogation.
+    }
+    advanced {
+        evaluationType: perSession
+    }
+)
+
+authorization can-decide-derogation (
+    name: Can Decide Derogation
+    type: isInRoleOrGroup
+    settings {
+        type: custom
+        names: [
+            RSSI
+            DPO
+        ]
+    }
+    error {
+        errorMessage: Accès refusé : seuls les rôles RSSI et DPO peuvent statuer sur une dérogation.
+    }
+    advanced {
+        evaluationType: perSession
+    }
+)
+
+authorization can-follow-derogation (
+    name: Can Follow Derogation
+    type: isInRoleOrGroup
+    settings {
+        type: custom
+        names: [
+            DBA
+            RSSI
+            DPO
+        ]
+    }
+    error {
+        errorMessage: Accès refusé : seuls les rôles DBA, RSSI et DPO peuvent suivre une dérogation.
+    }
+    advanced {
+        evaluationType: perSession
+    }
+)
+
+authorization can-manage-registry (
+    name: Can Manage Registry
+    type: isInRoleOrGroup
+    settings {
+        type: custom
+        names: [
+            DBA
+        ]
+    }
+    error {
+        errorMessage: Accès refusé : seul le rôle DBA peut modifier le registre des applications.
+    }
+    advanced {
+        evaluationType: perSession
+    }
+)
+
+authorization can-rescore (
+    name: Can Rescore
+    type: isInRoleOrGroup
+    settings {
+        type: custom
+        names: [
+            DBA
+        ]
+    }
+    error {
+        errorMessage: Accès refusé : seul le rôle DBA peut relancer le calcul du score.
+    }
+    advanced {
+        evaluationType: perSession
+    }
+)

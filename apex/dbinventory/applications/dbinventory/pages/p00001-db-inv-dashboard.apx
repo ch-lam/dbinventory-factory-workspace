@@ -35,24 +35,6 @@ page 1 (
                     begin
                         l_html := l_html || p_text;
                     end put;
-
-                    function counts( p_ok in number, p_warn in number, p_crit in number ) return varchar2 is
-                        l_out varchar2(500);
-                    begin
-                        if p_ok + p_warn + p_crit = 0 then
-                            return '<i>Not scored yet</i>';
-                        end if;
-                        if p_ok > 0 then
-                            l_out := l_out || '<i class="is-ok">' || p_ok || ' OK</i>';
-                        end if;
-                        if p_warn > 0 then
-                            l_out := l_out || '<i class="is-warn">' || p_warn || ' Warning</i>';
-                        end if;
-                        if p_crit > 0 then
-                            l_out := l_out || '<i class="is-crit">' || p_crit || ' Critical</i>';
-                        end if;
-                        return l_out;
-                    end counts;
                 begin
                     for r in (
                         with latest as (
@@ -85,7 +67,7 @@ page 1 (
                                    case when score_value >= 90 then 'is-ok'
                                         when score_value >= 70 then 'is-warn'
                                         else 'is-crit' end status_class,
-                                   initcap(platform)||' '||initcap(score_domain)||' score is '||score_value||'%, '
+                                   'score is '||score_value||'%, '
                                    ||case when score_value >= 90 then 'all checks passed.'
                                           when score_value >= 70 then 'some checks need improvement.'
                                           else 'several checks are failing.' end
@@ -161,12 +143,10 @@ page 1 (
                                g.domain_label,
                                c.score_value,
                                c.status_class,
-                               c.scoring_label,
+                               g.plat_label||' '||initcap(g.score_domain)||' '||c.scoring_label scoring_label,
                                c.details_apex_page_number,
                                to_char(max(c.snapshot_date) over ( partition by g.platform ), 'DD/MM/YYYY') last_scoring_date,
-                               count(case when c.scoring_status = 'OK' then 1 end) over ( partition by g.platform ) n_ok,
-                               count(case when c.scoring_status = 'Warning' then 1 end) over ( partition by g.platform ) n_warn,
-                               count(case when c.scoring_status = 'Critical' then 1 end) over ( partition by g.platform ) n_crit
+                               count(c.score_value) over ( partition by g.platform ) n_scored
                           from grid g
                           left join cell c
                             on c.platform     = g.platform
@@ -181,9 +161,9 @@ page 1 (
                             -- Chaque valeur d'une balise est echappee ICI, une seule fois.
                             put( '<div class="dbinv-pcard"><div class="dbinv-pcard-h"><b>'
                                  || apex_escape.html( r.plat_label )
-                                 || '</b><span class="dbinv-cnt">'
-                                 || counts( r.n_ok, r.n_warn, r.n_crit )
-                                 || '</span><small>'
+                                 || '</b>'
+                                 || case when r.n_scored = 0 then '<i>Not scored yet</i>' end
+                                 || '<small>'
                                  || nvl( r.last_scoring_date, '—' )
                                  || '</small></div>' );
                         end if;
@@ -223,7 +203,7 @@ page 1 (
             ]
         }
         comments {
-            comments: One card per platform, always shown and in menu order: Oracle, MS SQL, Postgres, MySQL; a platform outside these four that has scores is added after, under its own name. Card header: platform, count of scored domains per status (only the statuses present; "Not scored yet" when there is none) and the date of the last scoring (DD/MM/YYYY, a dash when none). One row per domain: Backup, Capacity, Licensing, Lifecycle, Security, then any other score_domain (free text in fact_scoring and ref_scoring_weight, no constraint) as a further row at the end of the card. A scored row is a link carrying the old card rules: score bar with marks at 70% and 90%, status class (>= 90 OK, >= 70 Warning, else Critical), tooltip sentence with platform and date (also aria-label), and the same detail URL CASE (pages 21/31/41/22/50, DOMAIN and COMPLIANCE facets at 100%). A domain without score is an inert grey row, n/a. PL/SQL dynamic content: the function returns the HTML, every value escaped once with apex_escape, URLs from apex_page.get_url. CSS: css/coverage.css, section cards. No JavaScript.
+            comments: One card per platform, always shown and in menu order: Oracle, MS SQL, Postgres, MySQL; a platform outside these four that has scores is added after, under its own name. Card header: platform (no count per status; "Not scored yet" when no domain is scored) and the date of the last scoring (DD/MM/YYYY, a dash when none). One row per domain: Backup, Capacity, Licensing, Lifecycle, Security, then any other score_domain (free text in fact_scoring and ref_scoring_weight, no constraint) as a further row at the end of the card. A scored row is a link carrying the old card rules: domain label and score in the status colour, score bar with marks at 70% and 90%, status class (>= 90 OK, >= 70 Warning, else Critical), tooltip sentence with the card label (Oracle, MS SQL, Postgres, MySQL; initcap for another platform) and date (also aria-label), and the same detail URL CASE (pages 21/31/41/22/50, DOMAIN and COMPLIANCE facets at 100%). A domain without score is an inert grey row, n/a. PL/SQL dynamic content: the function returns the HTML, every value escaped once with apex_escape, URLs from apex_page.get_url. CSS: css/coverage.css, section cards. No JavaScript.
         }
     )
 

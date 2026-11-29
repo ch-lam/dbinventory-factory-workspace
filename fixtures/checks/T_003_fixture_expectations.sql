@@ -1,7 +1,11 @@
 -- =============================================================================
 -- T_003  –  Assertions sur le jeu de données de démonstration
 --
---   sql -S -name DEMO_DBINVENTORY_dbinventory @fixtures/checks/T_003_fixture_expectations.sql
+--   ./fixtures/check_baseline.sh <connexion>
+--   ./fixtures/check_baseline.sh <connexion> --capture   (recapture fixtures/expected/baseline.csv)
+--
+-- Ce fichier ne se lance pas seul : &1, le chemin du fichier d'empreinte, est
+-- OBLIGATOIRE, et c'est check_baseline.sh qui le fournit.
 --
 -- Deux natures de vérification, volontairement séparées.
 --
@@ -37,7 +41,7 @@ set linesize 400
 set trimspool on
 set serveroutput on size unlimited
 
--- Chemin du fichier d'empreinte. Surchargeable :
+-- Chemin du fichier d'empreinte, argument OBLIGATOIRE (fourni par check_baseline.sh) :
 --   sql ... @T_003_fixture_expectations.sql /chemin/vers/actual.csv
 define P_OUT = "&1"
 

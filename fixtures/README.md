@@ -231,7 +231,7 @@ tant que ce snapshot existe. **Recharger le jeu ne le retire pas** : `load_fixtu
 n'efface pas ce qu'il n'a pas écrit. Sur DEMO, le bouton demande une confirmation qui le
 dit ; il faut supprimer le snapshot à la main, comme ci-dessous.
 
-### Remettre DEMO en état après un recalcul
+### Remettre DEMO en état après un recalcul (Recompute Scoring)
 
 Le recalcul (`pkg_dbinv_inventory.load_all` puis `pkg_dbinv_scoring.load_all`) écrit une
 ligne datée de sa date dans **7 tables de faits**, toutes par `merge`, toujours à cette
@@ -259,17 +259,22 @@ Autres écritures, qui ne sont **pas** des snapshots et que la procédure laisse
    recalcul et coller le bloc. Il refuse de tourner hors DEMO (même critère que
    `load_fixtures.sh` : `v_environment_identity`, service contenant `DEMO`), compte avant de
    supprimer, et annule tout si l'une des 7 tables n'a rien à supprimer, puisque le recalcul
-   écrit toujours dans chacune.
+   écrit toujours dans chacune. Il refuse aussi la date du jeu (la plus ancienne
+   `snapshot_date` de `fact_scoring`) et une `fact_scoring` qui n'a qu'une seule date :
+   il en supprimerait le snapshot du jeu. Ne jamais coller ce bloc avec la date du jeu.
 
 ```sql
 whenever sqlerror exit failure
 set serveroutput on
-define jour = '2026-11-29'   -- la date du recalcul, AAAA-MM-JJ
+-- la date du recalcul, AAAA-MM-JJ (jamais celle du jeu)
+define jour = '2026-11-29'
 
 declare
    v_day     date := to_date('&jour', 'YYYY-MM-DD');
    v_service varchar2(200);
    v_count   number;
+   v_first   date;
+   v_dates   number;
    procedure purge ( p_table in varchar2 ) is
    begin
       execute immediate 'select count(*) from ' || p_table || ' where snapshot_date = :d'
@@ -285,6 +290,15 @@ begin
    select value into v_service from v_environment_identity where name = 'Service name';
    if upper(v_service) not like '%DEMO%' then
       raise_application_error(-20002, 'Service ' || v_service || ' : pas une base de démonstration.');
+   end if;
+   select min(snapshot_date), count(distinct snapshot_date) into v_first, v_dates from fact_scoring;
+   if v_dates <= 1 then
+      raise_application_error(-20003, 'fact_scoring n''a qu''une date : c''est celle du jeu, '
+         || 'aucun recalcul à retirer. Rien n''est supprimé.');
+   end if;
+   if v_day = v_first then
+      raise_application_error(-20004, to_char(v_day, 'YYYY-MM-DD') || ' est la date du jeu '
+         || '(la plus ancienne de fact_scoring) : la supprimer détruirait le jeu. Rien n''est supprimé.');
    end if;
    purge('fact_scoring');
    purge('fact_compliance');
@@ -302,8 +316,6 @@ end;
 /
 ```
 
-   Ne jamais coller ce bloc avec la date du
-   jeu : il en supprimerait le snapshot.
 2. `fixtures/load_fixtures.sh <connexion DEMO>`, pour remettre le jeu tel que le décrit la
    référence.
 3. `fixtures/check_baseline.sh <connexion DEMO>`, **sans** `--capture` : il doit être vert.

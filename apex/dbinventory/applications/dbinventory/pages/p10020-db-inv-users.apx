@@ -1,0 +1,241 @@
+page 10020 (
+    name: DB Inv. - Utilisateurs
+    alias: DB-INV-USERS
+    title: DB Inv. - Utilisateurs
+    pageGroup: @administration
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    navigation {
+        cursorFocus: doNotFocusCursor
+    }
+    security {
+        authorizationScheme: @administration-rights
+        deepLinking: false
+        pageAccessProtection: argumentsMustHaveChecksum
+        formAutoComplete: false
+    }
+    help {
+        helpText:
+            ```html
+            <p>Les personnes qui se connectent à l'application, leurs groupes et donc leurs rôles. Un utilisateur ne se supprime pas : il se désactive.</p>
+            <p>Un changement de groupe ne compte qu'à la connexion suivante de l'utilisateur.</p>
+            ```
+    }
+
+    region page-title (
+        name: Utilisateurs
+        type: staticContent
+        layout {
+            sequence: 1
+            slot: body
+        }
+        appearance {
+            template: @/title-bar
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region users (
+        name: Utilisateurs
+        title: Utilisateurs
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select u.user_id,
+                       u.username,
+                       case u.active when 1 then 'Actif' else 'Inactif' end active_label,
+                       ( select listagg(g.group_code || ' (' || r.role_code || ')', ', ')
+                                  within group ( order by r.sort_order )
+                           from ref_security_user_group ug
+                           join ref_security_group g on g.group_id = ug.group_id
+                           join ref_security_role r on r.role_id = g.role_id
+                          where ug.user_id = u.user_id ) groups_and_roles,
+                       case when u.password_hash is null then 'Non' else 'Oui' end has_password,
+                       nvl(u.updated_date, u.created_date) last_change_date,
+                       nvl(u.updated_by, u.created_by) last_change_by
+                  from ref_security_user u
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--scrollBody
+            ]
+        }
+        comments {
+            comments: Read only. Every change goes through the dialog of page 10021 and pkg_dbinv_security (ticket 8): this page does no DML. Ordering is carried by the USERNAME column, not by an order by, which a classic report discards.
+        }
+        reportLayout {
+            numberOfRows: 50
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--altRowsDefault
+                t-Report--rowHighlight
+            ]
+        }
+        pagination {
+            type: rowRangesXToYOfZWithPagination
+            displayPosition: topAndBottomRight
+        }
+        messages {
+            whenNoDataFound: Aucun utilisateur
+        }
+
+        column USER_ID (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            type: hidden
+            layout {
+                sequence: 5
+            }
+        )
+
+        column USERNAME (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            type: link
+            heading {
+                heading: Nom
+            }
+            layout {
+                sequence: 10
+            }
+            link {
+                target: {
+                    page: 10021
+                    items: {
+                        P10021_USER_ID: #USER_ID#
+                    }
+                    clearCache: 10021
+                }
+                linkText: #USERNAME#
+                linkAttributes: title="Modifier cet utilisateur"
+            }
+            sorting {
+                defaultSequence: 1
+            }
+        )
+
+        column ACTIVE_LABEL (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Actif
+            }
+            layout {
+                sequence: 20
+            }
+        )
+
+        column GROUPS_AND_ROLES (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: Groupes (rôle)
+            }
+            layout {
+                sequence: 30
+            }
+        )
+
+        column HAS_PASSWORD (
+            reportColumnQueryId: 5
+            derivedColumn: N
+            heading {
+                heading: Mot de passe
+            }
+            layout {
+                sequence: 40
+            }
+        )
+
+        column LAST_CHANGE_DATE (
+            reportColumnQueryId: 6
+            derivedColumn: N
+            heading {
+                heading: Dernière modification
+            }
+            layout {
+                sequence: 50
+            }
+        )
+
+        column LAST_CHANGE_BY (
+            reportColumnQueryId: 7
+            derivedColumn: N
+            heading {
+                heading: Modifié par
+            }
+            layout {
+                sequence: 60
+            }
+        )
+
+    )
+
+    button create (
+        buttonName: CREATE
+        label: Créer
+        layout {
+            sequence: 10
+            region: @users
+            slot: edit
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: redirectThisApp
+            target: {
+                page: 10021
+                clearCache: 10021
+            }
+            warnOnUnsavedChanges: doNotCheck
+        }
+        security {
+            authorizationScheme: @administration-rights
+        }
+    )
+
+    dynamicAction refresh-after-user-dialog (
+        name: Refresh After User Dialog
+        execution {
+            sequence: 10
+        }
+        when {
+            event: apexafterclosedialog
+            selectionType: region
+            region: @users
+        }
+
+        action refresh-users (
+            action: refresh
+            affectedElements {
+                selectionType: region
+                region: @users
+            }
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+        )
+
+    )
+
+)

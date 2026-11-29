@@ -1,0 +1,256 @@
+page 10023 (
+    name: DB Inv. - Groupe
+    alias: DB-INV-GROUP
+    title: Groupe
+    pageGroup: @administration
+    appearance {
+        pageMode: modalDialog
+        dialogTemplate: @/modal-dialog
+        templateOptions: #DEFAULT#
+    }
+    navigation {
+        cursorFocus: doNotFocusCursor
+        warnOnUnsavedChanges: false
+    }
+    security {
+        authorizationScheme: @administration-rights
+        deepLinking: false
+        pageAccessProtection: argumentsMustHaveChecksum
+        formAutoComplete: false
+    }
+
+    region page-title (
+        name: Groupe &P10023_GROUP_CODE.
+        type: staticContent
+        layout {
+            sequence: 1
+            slot: contentBody
+        }
+        appearance {
+            template: @/title-bar
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region group (
+        name: Groupe
+        title: Groupe
+        type: staticContent
+        source {
+            htmlCode:
+                ```
+                <p>Le rôle du groupe ne change pas. Le nom AD dit quel groupe de l'annuaire donnera ce groupe
+                quand l'authentification passera par l'AD : le changer ne retire aucun droit aujourd'hui.</p>
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: contentBody
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        comments {
+            comments: No DML on this page (ticket 8): load-group only reads, save-group calls pkg_dbinv_security.set_ad_group_name, which checks the ADMIN role again and refuses an AD name already given to another group.
+        }
+    )
+
+    pageItem P10023_GROUP_ID (
+        type: hidden
+        layout {
+            sequence: 10
+            region: @group
+            slot: regionBody
+        }
+    )
+
+    pageItem P10023_GROUP_CODE (
+        type: displayOnly
+        label {
+            label: Code
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @group
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P10023_ROLE (
+        type: displayOnly
+        label {
+            label: Rôle (non modifiable)
+            alignment: right
+        }
+        layout {
+            sequence: 30
+            region: @group
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    pageItem P10023_AD_GROUP_NAME (
+        type: textField
+        label {
+            label: Nom AD
+            alignment: right
+        }
+        layout {
+            sequence: 40
+            region: @group
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+            width: 60
+        }
+        validation {
+            maxLength: 256
+        }
+        help {
+            helpText: Le nom du groupe de l'annuaire, par exemple GRPAD_DBINV_RSSI. Unique : deux groupes ne peuvent pas avoir le même. Vide tant qu'il n'est pas connu.
+        }
+    )
+
+    button cancel (
+        buttonName: CANCEL
+        label: Annuler
+        layout {
+            sequence: 10
+            region: @group
+            slot: close
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+        security {
+            authorizationScheme: @administration-rights
+        }
+    )
+
+    button save (
+        buttonName: SAVE
+        label: Enregistrer
+        layout {
+            sequence: 20
+            region: @group
+            slot: edit
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: submitPage
+        }
+        security {
+            authorizationScheme: @administration-rights
+        }
+    )
+
+    dynamicAction cancel-dialog (
+        name: Cancel Dialog
+        execution {
+            sequence: 10
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @cancel
+        }
+
+        action native-cancel-dialog (
+            action: cancelDialog
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+        )
+
+    )
+
+    process load-group (
+        name: Load Group
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                select g.group_code,
+                       r.role_code || ' - ' || r.label,
+                       g.ad_group_name
+                  into :P10023_GROUP_CODE, :P10023_ROLE, :P10023_AD_GROUP_NAME
+                  from ref_security_group g
+                  join ref_security_role r on r.role_id = g.role_id
+                 where g.group_id = :P10023_GROUP_ID;
+                ```
+        }
+        execution {
+            sequence: 10
+            point: beforeHeader
+        }
+        security {
+            authorizationScheme: @administration-rights
+        }
+    )
+
+    process save-group (
+        name: Save Group
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                pkg_dbinv_security.set_ad_group_name(
+                   p_group_code    => :P10023_GROUP_CODE,
+                   p_ad_group_name => :P10023_AD_GROUP_NAME );
+                ```
+        }
+        execution {
+            sequence: 20
+            point: afterSubmit
+        }
+        serverSideCondition {
+            whenButtonPressed: @save
+        }
+        security {
+            authorizationScheme: @administration-rights
+        }
+        successMessage {
+            successMessage: Nom AD enregistré
+        }
+    )
+
+    process close-group-dialog (
+        name: Close Group Dialog
+        type: closeDialog
+        execution {
+            sequence: 90
+            point: afterSubmit
+        }
+        serverSideCondition {
+            whenButtonPressed: @save
+        }
+        security {
+            authorizationScheme: @administration-rights
+        }
+    )
+
+)

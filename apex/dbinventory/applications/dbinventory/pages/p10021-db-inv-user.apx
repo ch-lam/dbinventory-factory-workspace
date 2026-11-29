@@ -1,0 +1,321 @@
+page 10021 (
+    name: DB Inv. - Utilisateur
+    alias: DB-INV-USER
+    title: Utilisateur
+    pageGroup: @administration
+    appearance {
+        pageMode: modalDialog
+        dialogTemplate: @/modal-dialog
+        templateOptions: #DEFAULT#
+    }
+    navigation {
+        cursorFocus: doNotFocusCursor
+        warnOnUnsavedChanges: false
+    }
+    security {
+        authorizationScheme: @administration-rights
+        deepLinking: false
+        pageAccessProtection: argumentsMustHaveChecksum
+        formAutoComplete: false
+    }
+
+    region page-title (
+        name: Utilisateur &P10021_USERNAME.
+        type: staticContent
+        layout {
+            sequence: 1
+            slot: contentBody
+        }
+        appearance {
+            template: @/title-bar
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region user (
+        name: Utilisateur
+        title: Utilisateur
+        type: staticContent
+        source {
+            htmlCode:
+                ```
+                <p>Le nom ne change plus après la création. Le mot de passe n'est jamais affiché :
+                laissez le champ vide pour le garder. Réactiver un utilisateur inactif exige un nouveau mot de passe.</p>
+                <p>Les rôles viennent des groupes, et ne comptent qu'à la connexion suivante de l'utilisateur.</p>
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: contentBody
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        comments {
+            comments: No DML on this page (ticket 8): load-user only reads, save-user calls pkg_dbinv_security.create_user or update_user, which check the ADMIN role again, refuse a reactivation without a new password and keep at least one active administrator.
+        }
+    )
+
+    pageItem P10021_USER_ID (
+        type: hidden
+        layout {
+            sequence: 10
+            region: @user
+            slot: regionBody
+        }
+    )
+
+    pageItem P10021_USERNAME (
+        type: textField
+        label {
+            label: Nom
+            alignment: right
+        }
+        layout {
+            sequence: 20
+            region: @user
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: #DEFAULT#
+            width: 40
+        }
+        validation {
+            valueRequired: true
+            maxLength: 100
+        }
+        help {
+            helpText: Le nom de connexion, enregistré en majuscules. Il ne se modifie plus après la création.
+        }
+        readOnly {
+            type: itemIsNotNull
+            item: P10021_USER_ID
+        }
+    )
+
+    pageItem P10021_PASSWORD (
+        type: password
+        label {
+            label: Nouveau mot de passe
+            alignment: right
+        }
+        layout {
+            sequence: 30
+            region: @user
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+            width: 40
+        }
+        validation {
+            maxLength: 100
+        }
+        sessionState {
+            storage: request
+        }
+        help {
+            helpText: Obligatoire à la création et pour réactiver un utilisateur. Vide ailleurs, le mot de passe actuel est gardé. Aucune règle de complexité.
+        }
+    )
+
+    pageItem P10021_ACTIVE (
+        type: selectList
+        label {
+            label: Actif
+            alignment: right
+        }
+        lov {
+            type: sharedComponent
+            lov: @security-user-active
+            displayNullValue: false
+        }
+        layout {
+            sequence: 40
+            region: @user
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/required-floating
+            templateOptions: #DEFAULT#
+        }
+        validation {
+            valueRequired: true
+        }
+    )
+
+    pageItem P10021_GROUPS (
+        type: checkboxGroup
+        label {
+            label: Groupes
+            alignment: right
+        }
+        lov {
+            type: sharedComponent
+            lov: @security-group
+        }
+        layout {
+            sequence: 50
+            region: @user
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+        }
+        help {
+            helpText: Les rôles de l'utilisateur sont ceux de ses groupes, et se cumulent. Le rôle d'un groupe ne se change pas ici.
+        }
+    )
+
+    button cancel (
+        buttonName: CANCEL
+        label: Annuler
+        layout {
+            sequence: 10
+            region: @user
+            slot: close
+        }
+        appearance {
+            buttonTemplate: @/text
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: definedByDynamicAction
+        }
+        security {
+            authorizationScheme: @administration-rights
+        }
+    )
+
+    button save (
+        buttonName: SAVE
+        label: Enregistrer
+        layout {
+            sequence: 20
+            region: @user
+            slot: edit
+        }
+        appearance {
+            buttonTemplate: @/text
+            hot: true
+            templateOptions: #DEFAULT#
+        }
+        behavior {
+            action: submitPage
+        }
+        security {
+            authorizationScheme: @administration-rights
+        }
+    )
+
+    dynamicAction cancel-dialog (
+        name: Cancel Dialog
+        execution {
+            sequence: 10
+        }
+        when {
+            event: click
+            selectionType: button
+            button: @cancel
+        }
+
+        action native-cancel-dialog (
+            action: cancelDialog
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+        )
+
+    )
+
+    process load-user (
+        name: Load User
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                if :P10021_USER_ID is not null then
+                   select u.username,
+                          to_char(u.active),
+                          ( select listagg(g.group_code, ':') within group ( order by g.group_code )
+                              from ref_security_user_group ug
+                              join ref_security_group g on g.group_id = ug.group_id
+                             where ug.user_id = u.user_id )
+                     into :P10021_USERNAME, :P10021_ACTIVE, :P10021_GROUPS
+                     from ref_security_user u
+                    where u.user_id = :P10021_USER_ID;
+                else
+                   :P10021_ACTIVE := '1';
+                end if;
+                ```
+        }
+        execution {
+            sequence: 10
+            point: beforeHeader
+        }
+        security {
+            authorizationScheme: @administration-rights
+        }
+    )
+
+    process save-user (
+        name: Save User
+        type: executeCode
+        source {
+            plsqlCode:
+                ```plsql
+                if :P10021_USER_ID is null then
+                   pkg_dbinv_security.create_user(
+                      p_username    => :P10021_USERNAME,
+                      p_password    => :P10021_PASSWORD,
+                      p_active      => to_number(:P10021_ACTIVE),
+                      p_group_codes => :P10021_GROUPS );
+                else
+                   pkg_dbinv_security.update_user(
+                      p_username     => :P10021_USERNAME,
+                      p_new_password => :P10021_PASSWORD,
+                      p_active       => to_number(:P10021_ACTIVE),
+                      p_group_codes  => :P10021_GROUPS );
+                end if;
+                ```
+        }
+        execution {
+            sequence: 20
+            point: afterSubmit
+        }
+        serverSideCondition {
+            whenButtonPressed: @save
+        }
+        security {
+            authorizationScheme: @administration-rights
+        }
+        successMessage {
+            successMessage: Utilisateur enregistré
+        }
+    )
+
+    process close-user-dialog (
+        name: Close User Dialog
+        type: closeDialog
+        execution {
+            sequence: 90
+            point: afterSubmit
+        }
+        serverSideCondition {
+            whenButtonPressed: @save
+        }
+        security {
+            authorizationScheme: @administration-rights
+        }
+    )
+
+)

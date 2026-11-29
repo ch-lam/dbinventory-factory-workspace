@@ -413,7 +413,7 @@ page 1 (
             templateOptions: [
                 #DEFAULT#
                 t-Region--noPadding
-                t-Region--stacked
+                t-Region--noBorder
                 t-Region--scrollBody
             ]
             cssClasses: dbinv-chart-panel

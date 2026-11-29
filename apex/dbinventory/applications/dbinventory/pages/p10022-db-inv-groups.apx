@@ -1,0 +1,230 @@
+page 10022 (
+    name: DB Inv. - Groupes
+    alias: DB-INV-GROUPS
+    title: DB Inv. - Groupes
+    pageGroup: @administration
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    navigation {
+        cursorFocus: doNotFocusCursor
+    }
+    security {
+        authorizationScheme: @administration-rights
+        deepLinking: false
+        pageAccessProtection: argumentsMustHaveChecksum
+        formAutoComplete: false
+    }
+    help {
+        helpText:
+            ```html
+            <p>Les 5 groupes de l'application. Chacun donne un rôle, qui ne se change pas. Seul le nom du groupe de l'annuaire (AD) correspondant se modifie, sans effet sur les droits.</p>
+            ```
+    }
+
+    region page-title (
+        name: Groupes
+        type: staticContent
+        layout {
+            sequence: 1
+            slot: body
+        }
+        appearance {
+            template: @/title-bar
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region groups (
+        name: Groupes
+        title: Groupes
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select g.group_id,
+                       g.group_code,
+                       g.label,
+                       r.role_code || ' - ' || r.label role_label,
+                       g.ad_group_name,
+                       ( select count(*)
+                           from ref_security_user_group ug
+                          where ug.group_id = g.group_id ) member_count,
+                       nvl(g.updated_date, g.created_date) last_change_date,
+                       nvl(g.updated_by, g.created_by) last_change_by,
+                       r.sort_order
+                  from ref_security_group g
+                  join ref_security_role r on r.role_id = g.role_id
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--scrollBody
+            ]
+        }
+        comments {
+            comments: Read only. The AD name is changed in the dialog of page 10023, through pkg_dbinv_security.set_ad_group_name (ticket 8). Groups and their roles are frozen (decision of the owner, 2026-11-29): nothing here edits them.
+        }
+        reportLayout {
+            numberOfRows: 15
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--altRowsDefault
+                t-Report--rowHighlight
+            ]
+        }
+        messages {
+            whenNoDataFound: Aucun groupe
+        }
+
+        column GROUP_ID (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            type: hidden
+            layout {
+                sequence: 5
+            }
+        )
+
+        column GROUP_CODE (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            type: link
+            heading {
+                heading: Code
+            }
+            layout {
+                sequence: 10
+            }
+            link {
+                target: {
+                    page: 10023
+                    items: {
+                        P10023_GROUP_ID: #GROUP_ID#
+                    }
+                    clearCache: 10023
+                }
+                linkText: #GROUP_CODE#
+                linkAttributes: title="Modifier le nom AD de ce groupe"
+            }
+        )
+
+        column LABEL (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Libellé
+            }
+            layout {
+                sequence: 20
+            }
+        )
+
+        column ROLE_LABEL (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: Rôle (non modifiable)
+            }
+            layout {
+                sequence: 30
+            }
+        )
+
+        column AD_GROUP_NAME (
+            reportColumnQueryId: 5
+            derivedColumn: N
+            heading {
+                heading: Nom AD
+            }
+            layout {
+                sequence: 40
+            }
+        )
+
+        column MEMBER_COUNT (
+            reportColumnQueryId: 6
+            derivedColumn: N
+            heading {
+                heading: Membres
+            }
+            layout {
+                sequence: 50
+            }
+        )
+
+        column LAST_CHANGE_DATE (
+            reportColumnQueryId: 7
+            derivedColumn: N
+            heading {
+                heading: Dernière modification
+            }
+            layout {
+                sequence: 60
+            }
+        )
+
+        column LAST_CHANGE_BY (
+            reportColumnQueryId: 8
+            derivedColumn: N
+            heading {
+                heading: Modifié par
+            }
+            layout {
+                sequence: 70
+            }
+        )
+
+        column SORT_ORDER (
+            reportColumnQueryId: 9
+            derivedColumn: N
+            type: hidden
+            layout {
+                sequence: 80
+            }
+            sorting {
+                defaultSequence: 1
+            }
+        )
+
+    )
+
+    dynamicAction refresh-after-group-dialog (
+        name: Refresh After Group Dialog
+        execution {
+            sequence: 10
+        }
+        when {
+            event: apexafterclosedialog
+            selectionType: region
+            region: @groups
+        }
+
+        action refresh-groups (
+            action: refresh
+            affectedElements {
+                selectionType: region
+                region: @groups
+            }
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+        )
+
+    )
+
+)

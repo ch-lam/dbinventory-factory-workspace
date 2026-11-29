@@ -5,8 +5,8 @@
 
    - Cartes (.dbinv-pcards) : une carte par plateforme, une ligne par domaine
      (nom, barre de score avec reperes a 70 % et 90 %, score). Le statut
-     (is-ok / is-warn / is-crit, seuils 90 / 70) donne la couleur de la barre
-     et du score ; is-na, sans score, est une ligne grise qui n'est pas un lien.
+     (is-ok / is-warn / is-crit, seuils 90 / 70) donne la couleur de la barre,
+     du nom du domaine et du score ; is-na, sans score, est une ligne grise qui n'est pas un lien.
    - Bande (.dbinv-band) : deux groupes de tuiles. Plateformes : chiffre, libelle,
      pastille d'evolution (.dbinv-dp is-up / is-down ; absente sans collecte
      precedente). Couverture : la tuile prend la couleur du ratio bases
@@ -52,22 +52,11 @@
    font-weight: 700;
 }
 
-.dbinv-cnt {
-   display: inline-flex;
-   flex-wrap: wrap;
-   gap: 2px 8px;
-   font-size: 12px;
-}
-
-.dbinv-cnt i {
+.dbinv-pcard-h i {
    font-style: normal;
-   font-weight: 600;
+   font-size: 12px;
    color: var(--dbinv-neutral);
 }
-
-.dbinv-cnt i.is-ok { color: var(--dbinv-ok); }
-.dbinv-cnt i.is-warn { color: var(--dbinv-warn); }
-.dbinv-cnt i.is-crit { color: var(--dbinv-crit); }
 
 .dbinv-pcard-h small {
    margin-left: auto;
@@ -109,7 +98,7 @@ a.dbinv-prow:focus-visible {
    text-overflow: ellipsis;
    white-space: nowrap;
    font-size: 12px;
-   color: var(--dbinv-neutral);
+   color: var(--dbinv-st);
 }
 
 .dbinv-track {

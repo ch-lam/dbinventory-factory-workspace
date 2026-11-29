@@ -110,7 +110,7 @@ page 45 (
         title: NIS2 Posture
         type: classicReport
         comments {
-            comments: Read-only synthesis band. It rolls the whole chain up - the instance, its databases, their storage units - which is exactly the perimeter of the Compliance Findings report at the bottom of this page. Narrow one without the other and the band counts what the list does not show. Rendering: one band of six soft tiles (the dashboard style), titled "NIS2 posture - Art. 21(2)", in domain order. Each tile shows the figure in the status colour (open gaps; derogated count for DEROGATED; -- when NOT_ASSESSED), the domain title, and a grey line saying what the figure counts (open gaps / derogated / not assessed) plus the article reference; tooltip: title - summary. Status colours: CRITICAL red, WARNING yellow, OK green, DEROGATED soft blue, anything else grey (the default class). The tiles are not links. The CSS lives in css/nis2.css, declared by this page, on top of the shared palette css/dbinv-palette.css; no JavaScript.
+            comments: Read-only synthesis band. It rolls the whole chain up - the instance, its databases, their storage units - which is exactly the perimeter of the Compliance Findings report at the bottom of this page. Narrow one without the other and the band counts what the list does not show. Rendering: one band of six soft tiles (the dashboard style), titled "NIS2 posture - Art. 21(2)", in domain order. Each tile shows the figure in the status colour (open gaps; derogated count for DEROGATED; -- when NOT_ASSESSED), the domain title (in the status colour, grey when no status), and a grey line saying what the figure counts (open gaps / derogated / not assessed) plus the article reference; tooltip: CODE &#183; title - summary (escaped once, piece by piece). Status colours: CRITICAL red, WARNING yellow, OK green, DEROGATED soft blue, anything else grey (the default class). The tiles are not links. The CSS lives in css/nis2.css, declared by this page, on top of the shared palette css/dbinv-palette.css; no JavaScript.
         }
         source {
             location: localDatabase
@@ -129,7 +129,7 @@ page 45 (
                 select '<div class="nis2-band"><div class="nis2-h">NIS2 posture &#183; Art. 21(2)</div>'
                        || '<div class="nis2-tiles">' ||
                        listagg( '<div class="nis2-tile ' || cls
-                                || '" title="' || apex_escape.html( tip ) || '">'
+                                || '" title="' || tip || '">'
                                 || '<span class="nis2-value">' || apex_escape.html( badge ) || '</span>'
                                 || '<span class="nis2-label">' || apex_escape.html( lbl ) || '</span>'
                                 || '<span class="nis2-sub">' || apex_escape.html( sub_label )
@@ -160,7 +160,10 @@ page 45 (
                                    when 'OK'        then 'is-ok'
                                    else 'is-none'
                                 end cls,
-                                p.title || ' - ' || p.summary tip
+                                -- deja echappe, morceau par morceau : le separateur &#183; est du
+                                -- balisage, il ne repasse pas par apex_escape
+                                apex_escape.html( p.nis2_domain_code ) || ' &#183; '
+                                   || apex_escape.html( p.title || ' - ' || p.summary ) tip
                            from v_nis2_posture p
                           where p.entity_type = 'INSTANCE'
                             and p.entity_id = :P45_INSTANCE_ID )

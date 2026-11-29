@@ -15,6 +15,10 @@ page 82 (
         pageAccessProtection: argumentsMustHaveChecksum
         formAutoComplete: false
     }
+    readOnly {
+        type: expression
+        plsqlExpression: not apex_authorization.is_authorized('Can Manage Registry')
+    }
 
     region group (
         name: Responsible group
@@ -323,6 +327,9 @@ page 82 (
         comments {
             comments: No confirmation prompt: APEXlang has no property for one. The vendor buttons guidance lists "confirmation message/style" as a behavior specific, but the compiler metadata contains no such key and confirmMessage is rejected as an invalid property. Do not try again without checking the metadata first. The confirmation is the remove mode instead: the trash icon of the application screen opens this dialog with P82_MODE = REMOVE, which shows what removing means, makes the fields read-only and hides Save. Remove deactivates rather than deletes, and the journal records who did it.
         }
+        security {
+            authorizationScheme: @can-manage-registry
+        }
         serverSideCondition {
             type: itemIsNotNull
             item: P82_GROUP_ID
@@ -344,6 +351,9 @@ page 82 (
         }
         behavior {
             action: submitPage
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
         serverSideCondition {
             type: itemIsNull
@@ -426,28 +436,26 @@ page 82 (
                       p_external_ref    => :P82_EXTERNAL_REF,
                       p_note            => :P82_NOTE );
                 else
-                   -- Written directly rather than through update_group, which only
-                   -- overwrites non-null values: from a form, clearing a field is a
-                   -- deliberate act and must be able to blank it. The journal is
-                   -- written by the trigger either way.
-                   pkg_dbinv_application.set_reason('edited from the group screen');
-                   update ref_application_group
-                      set group_type_code = :P82_GROUP_TYPE_CODE,
-                          group_name      = :P82_GROUP_NAME,
-                          contact_email   = :P82_CONTACT_EMAIL,
-                          ldap_dn         = :P82_LDAP_DN,
-                          ldap_group_name = :P82_LDAP_GROUP_NAME,
-                          external_ref    = :P82_EXTERNAL_REF,
-                          note            = :P82_NOTE,
-                          updated_by      = :APP_USER,
-                          updated_date    = sysdate
-                    where group_id = :P82_GROUP_ID;
-                   pkg_dbinv_application.set_reason(null);
+                   -- update_group overwrites, NULL included: from a form, clearing
+                   -- a field is a deliberate act and must be able to blank it.
+                   pkg_dbinv_application.update_group(
+                      p_group_id        => :P82_GROUP_ID,
+                      p_group_type_code => :P82_GROUP_TYPE_CODE,
+                      p_group_name      => :P82_GROUP_NAME,
+                      p_contact_email   => :P82_CONTACT_EMAIL,
+                      p_ldap_dn         => :P82_LDAP_DN,
+                      p_ldap_group_name => :P82_LDAP_GROUP_NAME,
+                      p_external_ref    => :P82_EXTERNAL_REF,
+                      p_note            => :P82_NOTE,
+                      p_reason          => 'edited from the group screen' );
                 end if;
                 ```
         }
         execution {
             sequence: 20
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
         serverSideCondition {
             whenButtonPressed: @save
@@ -470,6 +478,9 @@ page 82 (
         }
         execution {
             sequence: 30
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
         serverSideCondition {
             whenButtonPressed: @remove

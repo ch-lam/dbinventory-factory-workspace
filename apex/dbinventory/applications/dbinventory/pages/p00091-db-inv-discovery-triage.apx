@@ -18,6 +18,10 @@ page 91 (
         pageAccessProtection: argumentsMustHaveChecksum
         formAutoComplete: false
     }
+    readOnly {
+        type: expression
+        plsqlExpression: not apex_authorization.is_authorized('Can Manage Registry')
+    }
 
     region triage (
         name: Discovered Entity
@@ -284,6 +288,9 @@ page 91 (
         behavior {
             warnOnUnsavedChanges: doNotCheck
         }
+        security {
+            authorizationScheme: @can-manage-registry
+        }
         serverSideCondition {
             type: item!=value
             item: P91_LEVEL_NAME
@@ -306,6 +313,9 @@ page 91 (
         }
         behavior {
             warnOnUnsavedChanges: doNotCheck
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
         serverSideCondition {
             type: item!=value
@@ -418,6 +428,9 @@ page 91 (
         advanced {
             executionMappingIdentifier: 6078066242392321
         }
+        security {
+            authorizationScheme: @can-manage-registry
+        }
         serverSideCondition {
             whenButtonPressed: @ignore
         }
@@ -459,6 +472,9 @@ page 91 (
         }
         advanced {
             executionMappingIdentifier: 6077615025392321
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
         serverSideCondition {
             whenButtonPressed: @promote

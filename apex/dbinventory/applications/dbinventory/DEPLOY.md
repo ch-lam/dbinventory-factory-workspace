@@ -78,3 +78,19 @@ contrôle tout seul : il balaie tous les items dont le type d'affichage contient
 Le schéma d'abord (`database/dbinventory/migrate.sh <conn>`), l'application ensuite : `T_001` analyse le SQL des régions
 contre le schéma vivant, et échouerait sur une colonne qui n'existe pas encore.
 Voir [`../../README.md`](../../README.md).
+
+## La connexion : sur `ref_security_user`, pas sur les comptes APEX
+
+Depuis #7, le schéma d'authentification courant est `dbinventory-accounts`
+(`pkg_dbinv_security`). Importer l'application avant `V__007` et le package
+laisse la page 9999 sans fonction d'authentification : personne n'entre. Le
+schéma d'abord, donc, comme pour le reste.
+
+Après le premier import, seul `DBINVENTORY_ADMIN` (`DBINVENTORY_ADMIN#123`, rôle
+ADMIN) a un mot de passe. En DEMO, les comptes de test s'activent sans recharger
+tout le jeu :
+
+```bash
+sql -S -name DEMO_DBINVENTORY_dbinventory @fixtures/demo_security_accounts.sql
+sql -S -name DEMO_DBINVENTORY_dbinventory @fixtures/checks/T_006_security_accounts.sql
+```

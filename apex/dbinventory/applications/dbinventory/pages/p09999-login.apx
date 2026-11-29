@@ -190,7 +190,7 @@ page 9999 (
             plsqlCode:
                 ```plsql
                 apex_authentication.login(
-                    p_username => :P9999_USERNAME,
+                    p_username => upper(trim(:P9999_USERNAME)),
                     p_password => :P9999_PASSWORD,
                     p_set_persistent_auth => nvl(:P9999_PERSISTENT_AUTH, 'N') = 'Y' );
                 ```

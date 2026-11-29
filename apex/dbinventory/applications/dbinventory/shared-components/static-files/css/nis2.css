@@ -5,7 +5,7 @@
 
    Une tuile (.nis2-tile) : chiffre (.nis2-value), titre du domaine
    (.nis2-label). Le panneau (.nis2-band) reprend celui des groupes de la page 1
-   (--dbinv-panel, coins de 10px, marge .dbinv-kgroup) et porte aussi la grille
+   (--dbinv-panel, coins de 10px, marge basse de 16px comme les autres regions) et porte aussi la grille
    de six colonnes. Le statut vient de la classe is-critical / is-warning /
    is-ok / is-waived ; sans classe, la tuile est GRISE : une classe oubliee ne
    peut pas faire passer un trou pour un vert.
@@ -15,6 +15,7 @@
 
 .nis2-band {
    box-sizing: border-box;
+   margin-bottom: 16px;
    padding: 10px 12px;
    border-radius: 10px;
    background: var(--dbinv-panel);

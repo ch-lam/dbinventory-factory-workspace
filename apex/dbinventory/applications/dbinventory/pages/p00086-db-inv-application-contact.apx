@@ -15,6 +15,10 @@ page 86 (
         pageAccessProtection: argumentsMustHaveChecksum
         formAutoComplete: false
     }
+    readOnly {
+        type: expression
+        plsqlExpression: not apex_authorization.is_authorized('Can Manage Registry')
+    }
 
     region contact (
         name: Named contact
@@ -369,6 +373,9 @@ page 86 (
         comments {
             comments: No confirmation prompt, for the same reason as the group screen: APEXlang has no property for one and confirmMessage is rejected. The confirmation is the remove mode instead (P86_MODE = REMOVE, opened from the trash icon of the application screen). Remove deactivates rather than deletes, the journal keeps the name and the reason, and adding the same person in the same role again reactivates the entry.
         }
+        security {
+            authorizationScheme: @can-manage-registry
+        }
         serverSideCondition {
             type: itemIsNotNull
             item: P86_CONTACT_ID
@@ -390,6 +397,9 @@ page 86 (
         }
         behavior {
             action: submitPage
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
         serverSideCondition {
             type: itemIsNull
@@ -488,6 +498,9 @@ page 86 (
         execution {
             sequence: 20
         }
+        security {
+            authorizationScheme: @can-manage-registry
+        }
         serverSideCondition {
             whenButtonPressed: @save
         }
@@ -509,6 +522,9 @@ page 86 (
         }
         execution {
             sequence: 30
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
         serverSideCondition {
             whenButtonPressed: @remove

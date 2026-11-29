@@ -13,6 +13,10 @@ page 81 (
         pageAccessProtection: argumentsMustHaveChecksum
         formAutoComplete: false
     }
+    readOnly {
+        type: expression
+        plsqlExpression: not apex_authorization.is_authorized('Can Manage Registry')
+    }
 
     region identity (
         name: Application
@@ -220,6 +224,9 @@ page 81 (
                 }
                 linkText: <span class="fa fa-trash-o" aria-hidden="true"></span><span class="u-VisuallyHidden">Detach</span>
                 linkAttributes: title="Detach"
+            }
+            security {
+                authorizationScheme: @can-manage-registry
             }
         )
 
@@ -501,6 +508,9 @@ page 81 (
                 linkText: <span class="fa fa-pencil" aria-hidden="true"></span><span class="u-VisuallyHidden">Edit</span>
                 linkAttributes: title="Edit"
             }
+            security {
+                authorizationScheme: @can-manage-registry
+            }
         )
 
         column REMOVE_LINK (
@@ -525,6 +535,9 @@ page 81 (
                 }
                 linkText: <span class="fa fa-trash-o" aria-hidden="true"></span><span class="u-VisuallyHidden">Remove</span>
                 linkAttributes: title="Remove"
+            }
+            security {
+                authorizationScheme: @can-manage-registry
             }
         )
 
@@ -714,6 +727,9 @@ page 81 (
                 linkText: <span class="fa fa-pencil" aria-hidden="true"></span><span class="u-VisuallyHidden">Edit</span>
                 linkAttributes: title="Edit"
             }
+            security {
+                authorizationScheme: @can-manage-registry
+            }
         )
 
         column REMOVE_LINK (
@@ -738,6 +754,9 @@ page 81 (
                 }
                 linkText: <span class="fa fa-trash-o" aria-hidden="true"></span><span class="u-VisuallyHidden">Remove</span>
                 linkAttributes: title="Remove"
+            }
+            security {
+                authorizationScheme: @can-manage-registry
             }
         )
 
@@ -901,6 +920,9 @@ page 81 (
                 linkText: <span class="fa fa-pencil" aria-hidden="true"></span><span class="u-VisuallyHidden">Edit</span>
                 linkAttributes: title="Edit"
             }
+            security {
+                authorizationScheme: @can-manage-registry
+            }
         )
 
         column REMOVE_LINK (
@@ -925,6 +947,9 @@ page 81 (
                 }
                 linkText: <span class="fa fa-trash-o" aria-hidden="true"></span><span class="u-VisuallyHidden">Remove</span>
                 linkAttributes: title="Remove"
+            }
+            security {
+                authorizationScheme: @can-manage-registry
             }
         )
 
@@ -1060,6 +1085,9 @@ page 81 (
                 linkText: <span class="fa fa-pencil" aria-hidden="true"></span><span class="u-VisuallyHidden">Edit</span>
                 linkAttributes: title="Edit"
             }
+            security {
+                authorizationScheme: @can-manage-registry
+            }
         )
 
         column REMOVE_LINK (
@@ -1084,6 +1112,9 @@ page 81 (
                 }
                 linkText: <span class="fa fa-trash-o" aria-hidden="true"></span><span class="u-VisuallyHidden">Remove</span>
                 linkAttributes: title="Remove"
+            }
+            security {
+                authorizationScheme: @can-manage-registry
             }
         )
 
@@ -1638,6 +1669,9 @@ page 81 (
             }
             warnOnUnsavedChanges: doNotCheck
         }
+        security {
+            authorizationScheme: @can-manage-registry
+        }
         serverSideCondition {
             type: itemIsNotNull
             item: P81_APPLICATION_ID
@@ -1666,6 +1700,9 @@ page 81 (
                 clearCache: 84
             }
             warnOnUnsavedChanges: doNotCheck
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
         serverSideCondition {
             type: itemIsNotNull
@@ -1696,6 +1733,9 @@ page 81 (
             }
             warnOnUnsavedChanges: doNotCheck
         }
+        security {
+            authorizationScheme: @can-manage-registry
+        }
         serverSideCondition {
             type: itemIsNotNull
             item: P81_APPLICATION_ID
@@ -1725,6 +1765,9 @@ page 81 (
             }
             warnOnUnsavedChanges: doNotCheck
         }
+        security {
+            authorizationScheme: @can-manage-registry
+        }
         serverSideCondition {
             type: itemIsNotNull
             item: P81_APPLICATION_ID
@@ -1753,6 +1796,9 @@ page 81 (
                 clearCache: 83
             }
             warnOnUnsavedChanges: doNotCheck
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
         serverSideCondition {
             type: itemIsNotNull
@@ -1798,6 +1844,9 @@ page 81 (
             action: submitPage
             warnOnUnsavedChanges: doNotCheck
         }
+        security {
+            authorizationScheme: @can-manage-registry
+        }
         serverSideCondition {
             type: itemIsNotNull
             item: P81_APPLICATION_ID
@@ -1823,6 +1872,9 @@ page 81 (
         }
         comments {
             comments: warnOnUnsavedChanges is set to doNotCheck on purpose. Left out, a submit button takes the page default, which is to warn on this full page - and the browser then asked to confirm leaving the page on every Save, the one click that saves the changes it warns about. The page warning stays on for real navigation away.
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
     )
 
@@ -2129,6 +2181,9 @@ page 81 (
         execution {
             sequence: 20
         }
+        security {
+            authorizationScheme: @can-manage-registry
+        }
         serverSideCondition {
             whenButtonPressed: @save
         }
@@ -2151,6 +2206,9 @@ page 81 (
         }
         execution {
             sequence: 30
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
         serverSideCondition {
             whenButtonPressed: @record-review

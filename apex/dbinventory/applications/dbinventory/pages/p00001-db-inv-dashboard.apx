@@ -413,10 +413,14 @@ page 1 (
             templateOptions: [
                 #DEFAULT#
                 t-Region--noPadding
-                i-h320
+                t-Region--noBorder
                 t-Region--stacked
                 t-Region--scrollBody
             ]
+            cssClasses: dbinv-chart-panel
+        }
+        chartLayout {
+            height: 240
         }
         tooltip {
             show: false
@@ -479,9 +483,13 @@ page 1 (
             templateOptions: [
                 #DEFAULT#
                 t-Region--noPadding
-                i-h320
+                t-Region--noBorder
                 t-Region--scrollBody
             ]
+            cssClasses: dbinv-chart-panel
+        }
+        chartLayout {
+            height: 240
         }
         chart {
             type: donut
@@ -539,9 +547,13 @@ page 1 (
             templateOptions: [
                 #DEFAULT#
                 t-Region--noPadding
-                i-h320
+                t-Region--noBorder
                 t-Region--scrollBody
             ]
+            cssClasses: dbinv-chart-panel
+        }
+        chartLayout {
+            height: 240
         }
         chart {
             type: donut
@@ -605,9 +617,13 @@ page 1 (
             templateOptions: [
                 #DEFAULT#
                 t-Region--noPadding
-                i-h320
+                t-Region--noBorder
                 t-Region--scrollBody
             ]
+            cssClasses: dbinv-chart-panel
+        }
+        chartLayout {
+            height: 240
         }
         chart {
             type: donut
@@ -661,9 +677,13 @@ page 1 (
             templateOptions: [
                 #DEFAULT#
                 t-Region--noPadding
-                i-h320
+                t-Region--noBorder
                 t-Region--scrollBody
             ]
+            cssClasses: dbinv-chart-panel
+        }
+        chartLayout {
+            height: 240
         }
         chart {
             type: donut
@@ -719,9 +739,13 @@ page 1 (
             templateOptions: [
                 #DEFAULT#
                 t-Region--noPadding
-                i-h320
+                t-Region--noBorder
                 t-Region--scrollBody
             ]
+            cssClasses: dbinv-chart-panel
+        }
+        chartLayout {
+            height: 240
         }
         chart {
             type: donut

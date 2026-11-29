@@ -14,9 +14,16 @@
      --dbinv-ok < 97 %, --dbinv-info au-dela, --dbinv-neutral si l'inventaire
      est vide), avec une fine barre et le pourcentage.
 
+   - Panneaux de graphiques (.dbinv-chart-panel) : les six graphiques de la
+     page 1, meme panneau que les groupes de la bande (fond --dbinv-panel,
+     coins de 10 px, ni bordure ni ombre) et titre en petites capitales grises
+     comme .dbinv-kgh. Pose par cssClasses sur la region.
+
    Uniquement des classes dbinv-* et les variables de la palette commune
-   css/dbinv-palette.css (chargee avant ce fichier, par la page 1) : aucune
-   classe interne d'APEX, aucun JavaScript. */
+   css/dbinv-palette.css (chargee avant ce fichier, par la page 1) : aucun
+   JavaScript. Seule exception, la section « Panneaux de graphiques » : elle
+   vise la structure du modele de region Universal Theme, toujours sous
+   .dbinv-chart-panel (voir la section). */
 
 .dbinv-pcards,
 .dbinv-band {
@@ -267,4 +274,44 @@ a.dbinv-kt:focus-visible {
    .dbinv-band {
       grid-template-columns: minmax(0, 1fr);
    }
+}
+
+/* Panneaux de graphiques (page 1)
+
+   Classes internes d'Universal Theme visees, a revoir a chaque montee de
+   version d'APEX (le modele @/standard n'offre ni titre discret ni fond doux
+   par option) :
+   - .t-Region          : le conteneur de la region (fond, coins, bordure, ombre) ;
+   - .t-Region-header   : le bandeau d'en-tete (fond, bordure basse, hauteur) ;
+   - .t-Region-title    : le titre (taille, graisse, casse, couleur) ;
+   - .t-Region-body     : le corps (marges interieures).
+   La bordure est deja retiree par l'option de modele t-Region--noBorder ; les
+   regles ci-dessous ne font que s'en assurer. */
+
+.dbinv-chart-panel.t-Region {
+   box-sizing: border-box;
+   border: 0;
+   border-radius: 10px;
+   box-shadow: none;
+   background: var(--dbinv-panel);
+}
+
+.dbinv-chart-panel .t-Region-header {
+   min-height: 0;
+   padding: 10px 12px 0;
+   border: 0;
+   background: transparent;
+}
+
+.dbinv-chart-panel .t-Region-title {
+   margin: 0;
+   font-size: 11px;
+   font-weight: 600;
+   letter-spacing: .06em;
+   text-transform: uppercase;
+   color: var(--dbinv-neutral);
+}
+
+.dbinv-chart-panel .t-Region-body {
+   padding: 0 8px 8px;
 }

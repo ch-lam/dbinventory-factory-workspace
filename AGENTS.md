@@ -122,6 +122,14 @@ Choix du responsable, repris du dépôt `dbinventory` :
   (`escapeSpecialChars: false`) ; un séparateur est écrit `&#183;` (jamais `chr(183)`, invalide
   en AL32UTF8). Tester une de ces requêtes sous SQLcl : `set define '~'`, sinon `&#183;` y est
   pris pour une substitution.
+- **Graphiques de la page 1 en panneaux doux** : les six régions de graphique portent
+  `cssClasses: dbinv-chart-panel`, les options de modèle `t-Region--noBorder` (sans `i-h320`) et
+  `chartLayout { height: 240 }` ; le CSS est à la fin de `css/coverage.css`. Il vise, sous notre
+  classe, quatre classes internes d'Universal Theme : `.t-Region` (fond, coins, sans bordure ni
+  ombre), `.t-Region-header` (bandeau transparent), `.t-Region-title` (petit titre en capitales
+  grises, repris de `.dbinv-kgh`) et `.t-Region-body` (marges). Le modèle `@/standard` n'offre
+  pas ce style par option. **À revoir à chaque montée de version d'APEX** : si elles changent, les
+  panneaux reviennent au style du thème sans erreur.
 - **MR empilées** : une MR dont la base vient d'être mergée se re-cible sur `main`, sinon elle
   se merge dans une branche morte. C'est arrivé à la PR #42 de `dbinventory`.
 

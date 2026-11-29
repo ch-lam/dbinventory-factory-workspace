@@ -36,12 +36,16 @@ create or replace package body pkg_dbinv_security as
       l_active ref_security_user.active%type;
       l_found  boolean := true;
       l_try    raw(64);
+      l_user   varchar2(32767);
    begin
+      -- A private function cannot be called from SQL (PLS-00231): the name is
+      -- normalised here, then bound.
+      l_user := normalize(p_username);
       begin
          select password_hash, password_salt, active
            into l_hash, l_salt, l_active
            from ref_security_user
-          where username = normalize(p_username);
+          where username = l_user;
       exception
          when no_data_found then
             l_found := false;
@@ -76,6 +80,7 @@ create or replace package body pkg_dbinv_security as
    -- ---------------------------------------------------------------------
    function user_roles ( p_username varchar2 ) return varchar2 is
       l_roles varchar2(4000);
+      l_user  varchar2(32767) := normalize(p_username);
    begin
       select listagg(distinct r.role_code, ',') within group ( order by r.role_code )
         into l_roles
@@ -83,7 +88,7 @@ create or replace package body pkg_dbinv_security as
         join ref_security_user_group ug on ug.user_id = u.user_id
         join ref_security_group g on g.group_id = ug.group_id
         join ref_security_role r on r.role_id = g.role_id
-       where u.username = normalize(p_username);
+       where u.username = l_user;
       return l_roles;
    end user_roles;
 
@@ -93,6 +98,7 @@ create or replace package body pkg_dbinv_security as
    -- ---------------------------------------------------------------------
    procedure post_authenticate is
       l_roles apex_t_varchar2;
+      l_user  varchar2(32767) := normalize(v('APP_USER'));
    begin
       select distinct r.role_code
         bulk collect into l_roles
@@ -100,7 +106,7 @@ create or replace package body pkg_dbinv_security as
         join ref_security_user_group ug on ug.user_id = u.user_id
         join ref_security_group g on g.group_id = ug.group_id
         join ref_security_role r on r.role_id = g.role_id
-       where u.username = normalize(v('APP_USER'))
+       where u.username = l_user
          and u.active = 1;
 
       -- No role: nothing is enabled, and the application-level scheme any-role
@@ -115,8 +121,10 @@ create or replace package body pkg_dbinv_security as
    -- set_password / set_active
    -- ---------------------------------------------------------------------
    procedure set_password ( p_username varchar2, p_password varchar2 ) is
-      l_salt raw(16);
-      l_hash raw(64);
+      l_salt  raw(16);
+      l_hash  raw(64);
+      l_user  varchar2(32767) := normalize(p_username);
+      l_actor varchar2(32767) := actor;
    begin
       if p_password is not null then
          l_salt := sys.dbms_crypto.randombytes(16);
@@ -126,17 +134,19 @@ create or replace package body pkg_dbinv_security as
       update ref_security_user
          set password_hash = l_hash,
              password_salt = l_salt,
-             updated_by    = actor,
+             updated_by    = l_actor,
              updated_date  = sysdate
-       where username = normalize(p_username);
+       where username = l_user;
 
       if sql%rowcount = 0 then
-         raise_application_error(-20701, 'Unknown user: ' || normalize(p_username) || '.');
+         raise_application_error(-20701, 'Unknown user: ' || l_user || '.');
       end if;
    end set_password;
 
 
    procedure set_active ( p_username varchar2, p_active number ) is
+      l_user  varchar2(32767) := normalize(p_username);
+      l_actor varchar2(32767) := actor;
    begin
       if p_active is null or p_active not in ( 0, 1 ) then
          raise_application_error(-20702, 'Active flag must be 0 or 1, not ' || nvl(to_char(p_active), 'null') || '.');
@@ -144,12 +154,12 @@ create or replace package body pkg_dbinv_security as
 
       update ref_security_user
          set active       = p_active,
-             updated_by   = actor,
+             updated_by   = l_actor,
              updated_date = sysdate
-       where username = normalize(p_username);
+       where username = l_user;
 
       if sql%rowcount = 0 then
-         raise_application_error(-20701, 'Unknown user: ' || normalize(p_username) || '.');
+         raise_application_error(-20701, 'Unknown user: ' || l_user || '.');
       end if;
    end set_active;
 

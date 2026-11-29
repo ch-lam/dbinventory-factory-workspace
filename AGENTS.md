@@ -96,7 +96,7 @@ Choix du responsable, repris du dépôt `dbinventory` :
   `security { authorizationScheme }` (l'entrée Administration n'en avait pas avant #7).
 - **Jeu de démo** : après tout changement de règle, lancer `fixtures/check_baseline.sh` et
   **lire le diff**. On ne recapture (`--capture`) qu'un écart expliqué.
-- **Domaines de scoring libres** : `score_domain` (`fact_scoring`, `ref_scoring_weight`) n'a aucune contrainte ni table de référence ; un sixième domaine apparaît par simple ajout de données. La matrice Compliance & Security de la page 1 a cinq colonnes fixes plus `Other`, qui porte tout domaine hors des cinq : ne pas la réduire aux cinq.
+- **Domaines de scoring libres** : `score_domain` (`fact_scoring`, `ref_scoring_weight`) n'a aucune contrainte ni table de référence ; un sixième domaine apparaît par simple ajout de données. Les cartes Compliance & Security de la page 1 ont cinq lignes fixes (Backup, Capacity, Licensing, Lifecycle, Security) ; tout domaine hors des cinq devient une ligne de plus, nommée, à la fin de la carte : ne pas les réduire aux cinq. Les quatre cartes de plateforme (Oracle, MS SQL, Postgres, MySQL) sont toujours affichées, même sans score ; une cinquième plateforme qui aurait des scores s'ajoute après.
 - **Échappement dans un HTML Expression** : une substitution `#COL#` est échappée selon la
   colonne qu'elle nomme, pas selon la colonne qui porte l'expression. Une balise ouvrante
   construite en SQL dans une colonne `hidden` ressort donc en texte (`&lt;a …`), et un `title`
@@ -104,6 +104,13 @@ Choix du responsable, repris du dépôt `dbinventory` :
   rend le HTML complet d'une case, chaque valeur échappée une fois par `apex_escape`, avec
   `escapeSpecialChars: false` sur la colonne affichée ; soit il rend des valeurs brutes et le
   modèle les filtre (`#COL!ATTR#`, `#COL!RAW#`). Jamais une balise dans une colonne cachée.
+- **Dashboard en contenu dynamique PL/SQL** : les régions `compliance` et `counters-band` de la
+  page 1 sont de type `dynamicContent` (`source { plsqlFunctionBody: ```plsql … ``` }`), la
+  fonction rend le HTML. Chaque valeur y est échappée une fois (`apex_escape.html` /
+  `html_attribute`), les URL viennent de `apex_page.get_url`, et le CSS (`css/coverage.css`) ne
+  vise que des classes `dbinv-*` et nos variables. Pour la tester sans session APEX, envelopper le
+  corps dans une fonction locale et afficher le CLOB par `dbms_output` ; `apex_page.get_url` rend
+  alors `f?p=:21::::21:P21_DOMAIN:Backup`, sans session ni somme de contrôle.
 - **MR empilées** : une MR dont la base vient d'être mergée se re-cible sur `main`, sinon elle
   se merge dans une branche morte. C'est arrivé à la PR #42 de `dbinventory`.
 

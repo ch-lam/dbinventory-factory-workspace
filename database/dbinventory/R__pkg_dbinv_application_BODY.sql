@@ -19,6 +19,22 @@ create or replace package body pkg_dbinv_application as
    end current_reason;
 
 
+   -- The second lock behind the pages (#10): inside an APEX session, a write
+   -- needs Can Manage Registry (role DBA). Outside one there is no user and no
+   -- role to test, and the callers are the schema owner's own scripts (fixtures,
+   -- checks, transfers): the check stands aside, see the package header.
+   procedure require_registry_writer ( p_action varchar2 ) is
+   begin
+      if sys_context('APEX$SESSION', 'APP_SESSION') is not null
+         and not apex_authorization.is_authorized('Can Manage Registry') then
+         raise_application_error(-20042,
+            'Cannot ' || p_action || ': ' || sys_context('APEX$SESSION', 'APP_USER')
+            || ' does not hold the DBA role, and only that role changes the application registry. '
+            || 'A role granted since sign-in counts from the next sign-in.');
+      end if;
+   end require_registry_writer;
+
+
    procedure require_application ( p_application_id number ) is
       l_n pls_integer;
    begin
@@ -89,6 +105,7 @@ create or replace package body pkg_dbinv_application as
    ) return number is
       l_id number;
    begin
+      require_registry_writer('create an application');
       insert into ref_application (
          app_code, app_name, description, criticality, lifecycle_status, review_due_date )
       values (
@@ -111,6 +128,7 @@ create or replace package body pkg_dbinv_application as
       p_note             varchar2 default null
    ) is
    begin
+      require_registry_writer('change application ' || p_application_id);
       require_application(p_application_id);
       set_reason(p_note);
 
@@ -129,6 +147,7 @@ create or replace package body pkg_dbinv_application as
 
    procedure deactivate_application ( p_application_id number, p_reason varchar2 ) is
    begin
+      require_registry_writer('deactivate application ' || p_application_id);
       require_application(p_application_id);
       if p_reason is null then
          raise_application_error(-20035, 'Deactivating an application requires a reason.');
@@ -158,6 +177,7 @@ create or replace package body pkg_dbinv_application as
       p_note            varchar2 default null
    ) is
    begin
+      require_registry_writer('change application ' || p_application_id);
       require_application(p_application_id);
       set_reason(p_note);
 
@@ -190,6 +210,7 @@ create or replace package body pkg_dbinv_application as
       p_next_months    number default 12
    ) is
    begin
+      require_registry_writer('record the review of application ' || p_application_id);
       require_application(p_application_id);
       set_reason(p_note);
 
@@ -221,6 +242,7 @@ create or replace package body pkg_dbinv_application as
    ) return number is
       l_id number;
    begin
+      require_registry_writer('add a group to application ' || p_application_id);
       require_application(p_application_id);
 
       insert into ref_application_group (
@@ -262,23 +284,30 @@ create or replace package body pkg_dbinv_application as
 
    procedure update_group (
       p_group_id        number,
+      p_group_type_code varchar2,
+      p_group_name      varchar2,
       p_contact_email   varchar2 default null,
       p_ldap_dn         varchar2 default null,
       p_ldap_group_name varchar2 default null,
       p_external_ref    varchar2 default null,
-      p_note            varchar2 default null
+      p_note            varchar2 default null,
+      p_reason          varchar2 default null
    ) is
    begin
-      set_reason(p_note);
+      require_registry_writer('change group ' || p_group_id);
+      set_reason(p_reason);
 
+      -- Overwrites, NULL included: the caller is a form holding every field.
       update ref_application_group
-         set contact_email   = nvl(p_contact_email, contact_email),
-             ldap_dn         = nvl(p_ldap_dn, ldap_dn),
-             ldap_group_name = nvl(p_ldap_group_name, ldap_group_name),
-             external_ref    = nvl(p_external_ref, external_ref),
-             note            = nvl(p_note, note),
-             updated_by       = nvl(sys_context('APEX$SESSION','APP_USER'), user),
-             updated_date     = sysdate
+         set group_type_code = upper(p_group_type_code),
+             group_name      = p_group_name,
+             contact_email   = p_contact_email,
+             ldap_dn         = p_ldap_dn,
+             ldap_group_name = p_ldap_group_name,
+             external_ref    = p_external_ref,
+             note            = p_note,
+             updated_by      = nvl(sys_context('APEX$SESSION','APP_USER'), user),
+             updated_date    = sysdate
        where group_id = p_group_id;
 
       if sql%rowcount = 0 then
@@ -286,11 +315,16 @@ create or replace package body pkg_dbinv_application as
          raise_application_error(-20036, 'Group ' || p_group_id || ' does not exist.');
       end if;
       set_reason(null);
+   exception
+      when others then
+         set_reason(null);
+         raise;
    end update_group;
 
 
    procedure remove_group ( p_group_id number, p_reason varchar2 default null ) is
    begin
+      require_registry_writer('remove group ' || p_group_id);
       set_reason(p_reason);
 
       -- Deactivated, not deleted. Knowing who used to be responsible is most of
@@ -323,6 +357,7 @@ create or replace package body pkg_dbinv_application as
    ) return number is
       l_id number;
    begin
+      require_registry_writer('add a contact to application ' || p_application_id);
       require_application(p_application_id);
 
       insert into ref_application_contact (
@@ -374,6 +409,7 @@ create or replace package body pkg_dbinv_application as
       p_note         varchar2 default null
    ) is
    begin
+      require_registry_writer('change contact ' || p_contact_id);
       set_reason(p_note);
 
       -- Overwrites, NULL included: a contact screen that cannot clear an old
@@ -401,6 +437,7 @@ create or replace package body pkg_dbinv_application as
 
    procedure remove_contact ( p_contact_id number, p_reason varchar2 default null ) is
    begin
+      require_registry_writer('remove contact ' || p_contact_id);
       set_reason(p_reason);
 
       -- Deactivated, not deleted, like the groups. Who used to be the contact is
@@ -428,6 +465,7 @@ create or replace package body pkg_dbinv_application as
    ) return number is
       l_id number;
    begin
+      require_registry_writer('attach to application ' || p_application_id);
       require_application(p_application_id);
       require_entity(p_entity_type, p_entity_id);
 
@@ -460,6 +498,7 @@ create or replace package body pkg_dbinv_application as
 
    procedure unlink_entity ( p_app_entity_id number, p_reason varchar2 default null ) is
    begin
+      require_registry_writer('detach attachment ' || p_app_entity_id);
       set_reason(p_reason);
 
       update ref_application_entity
@@ -490,6 +529,7 @@ create or replace package body pkg_dbinv_application as
    ) return number is
       l_id number;
    begin
+      require_registry_writer('add a document to application ' || p_application_id);
       require_application(p_application_id);
 
       -- Said here as well as in the check constraint, because the constraint
@@ -516,6 +556,7 @@ create or replace package body pkg_dbinv_application as
 
    procedure remove_document ( p_document_id number, p_reason varchar2 default null ) is
    begin
+      require_registry_writer('remove document ' || p_document_id);
       set_reason(p_reason);
       delete from ref_application_document where document_id = p_document_id;
       set_reason(null);
@@ -526,12 +567,83 @@ create or replace package body pkg_dbinv_application as
    end remove_document;
 
 
+   procedure update_document (
+      p_document_id     number,
+      p_title           varchar2,
+      p_doc_kind        varchar2,
+      p_description     varchar2 default null,
+      p_external_url    varchar2 default null,
+      p_review_due_date date default null,
+      p_file_name       varchar2 default null,
+      p_mime_type       varchar2 default null,
+      p_content         blob default null,
+      p_reason          varchar2 default null
+   ) is
+      l_has_file pls_integer;
+   begin
+      require_registry_writer('change document ' || p_document_id);
+
+      begin
+         select case when content is null then 0 else 1 end
+           into l_has_file
+           from ref_application_document
+          where document_id = p_document_id;
+      exception
+         when no_data_found then
+            raise_application_error(-20039, 'Document ' || p_document_id || ' does not exist.');
+      end;
+
+      -- Same decision as add_document, said before the check constraint says it.
+      if p_content is null and l_has_file = 0 and p_external_url is null then
+         raise_application_error(-20038,
+            'A document needs a file or a link, or both. An entry with neither is '
+            || 'an inventory line nobody can open.');
+      end if;
+
+      set_reason(p_reason);
+
+      if p_content is null then
+         update ref_application_document
+            set doc_kind        = upper(p_doc_kind),
+                title           = p_title,
+                description     = p_description,
+                external_url    = p_external_url,
+                review_due_date = p_review_due_date,
+                updated_by      = nvl(sys_context('APEX$SESSION','APP_USER'), user),
+                updated_date    = sysdate
+          where document_id = p_document_id;
+      else
+         -- A new file replaces the old one; the trigger recomputes the
+         -- fingerprint and the size, and journals the replacement.
+         update ref_application_document
+            set doc_kind        = upper(p_doc_kind),
+                title           = p_title,
+                description     = p_description,
+                external_url    = p_external_url,
+                review_due_date = p_review_due_date,
+                file_name       = p_file_name,
+                mime_type       = p_mime_type,
+                content         = p_content,
+                updated_by      = nvl(sys_context('APEX$SESSION','APP_USER'), user),
+                updated_date    = sysdate
+          where document_id = p_document_id;
+      end if;
+
+      set_reason(null);
+   exception
+      when others then
+         set_reason(null);
+         raise;
+   end update_document;
+
+
    procedure record_document_review (
       p_document_id number,
       p_note        varchar2 default null,
       p_next_months number default 12
    ) is
    begin
+      require_registry_writer('record the review of document ' || p_document_id);
       set_reason(p_note);
 
       update ref_application_document
@@ -563,6 +675,7 @@ create or replace package body pkg_dbinv_application as
    ) return number is
       l_id number;
    begin
+      require_registry_writer('add a repository to application ' || p_application_id);
       require_application(p_application_id);
 
       insert into ref_application_source ( application_id, source_kind, repo_url, branch, note )
@@ -573,8 +686,41 @@ create or replace package body pkg_dbinv_application as
    end add_source;
 
 
+   procedure update_source (
+      p_source_id   number,
+      p_repo_url    varchar2,
+      p_source_kind varchar2 default 'GIT',
+      p_branch      varchar2 default null,
+      p_note        varchar2 default null,
+      p_reason      varchar2 default null
+   ) is
+   begin
+      require_registry_writer('change repository ' || p_source_id);
+      set_reason(p_reason);
+
+      -- Overwrites, NULL included: the caller is a form holding every field.
+      update ref_application_source
+         set source_kind = upper(p_source_kind),
+             repo_url    = p_repo_url,
+             branch      = p_branch,
+             note        = p_note
+       where source_id = p_source_id;
+
+      if sql%rowcount = 0 then
+         set_reason(null);
+         raise_application_error(-20040, 'Source ' || p_source_id || ' does not exist.');
+      end if;
+      set_reason(null);
+   exception
+      when others then
+         set_reason(null);
+         raise;
+   end update_source;
+
+
    procedure remove_source ( p_source_id number, p_reason varchar2 default null ) is
    begin
+      require_registry_writer('remove repository ' || p_source_id);
       set_reason(p_reason);
 
       update ref_application_source

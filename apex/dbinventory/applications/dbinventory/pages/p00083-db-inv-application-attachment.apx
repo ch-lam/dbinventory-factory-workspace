@@ -15,6 +15,10 @@ page 83 (
         pageAccessProtection: argumentsMustHaveChecksum
         formAutoComplete: false
     }
+    readOnly {
+        type: expression
+        plsqlExpression: not apex_authorization.is_authorized('Can Manage Registry')
+    }
 
     region attachment (
         name: Attachment
@@ -286,6 +290,9 @@ page 83 (
         comments {
             comments: No confirmation prompt: APEXlang has no property for one, and confirmMessage is rejected. This one deserved a prompt more than most, since detaching an instance returns every database under it to the unclaimed list - eighteen of them in the case this was first tried on. The confirmation is the remove mode instead: the trash icon of the application screen opens this dialog with P83_MODE = REMOVE, which spells out the consequence before Detach is pressed. Detaching deactivates rather than deletes: attaching the same thing again reactivates the row (link_entity, since the unique key covers inactive rows) and restores the coverage, and the journal holds both moves.
         }
+        security {
+            authorizationScheme: @can-manage-registry
+        }
         serverSideCondition {
             type: itemIsNotNull
             item: P83_APP_ENTITY_ID
@@ -307,6 +314,9 @@ page 83 (
         }
         behavior {
             action: submitPage
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
         serverSideCondition {
             type: itemIsNull
@@ -397,6 +407,9 @@ page 83 (
         execution {
             sequence: 20
         }
+        security {
+            authorizationScheme: @can-manage-registry
+        }
         serverSideCondition {
             whenButtonPressed: @save
         }
@@ -418,6 +431,9 @@ page 83 (
         }
         execution {
             sequence: 30
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
         serverSideCondition {
             whenButtonPressed: @detach

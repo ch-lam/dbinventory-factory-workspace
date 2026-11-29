@@ -5,9 +5,10 @@
 
    Une tuile (.nis2-tile) : chiffre (.nis2-value), titre du domaine
    (.nis2-label). Le panneau (.nis2-band) reprend celui des groupes de la page 1
-   (--dbinv-panel, coins de 10px, marge .dbinv-kgroup). Le statut vient de la classe is-critical / is-warning / is-ok /
-   is-waived ; sans classe, la tuile est GRISE : une classe oubliee ne peut pas
-   faire passer un trou pour un vert.
+   (--dbinv-panel, coins de 10px, marge .dbinv-kgroup) et porte aussi la grille
+   de six colonnes. Le statut vient de la classe is-critical / is-warning /
+   is-ok / is-waived ; sans classe, la tuile est GRISE : une classe oubliee ne
+   peut pas faire passer un trou pour un vert.
 
    Uniquement des classes nis2-*, aucune classe interne d'APEX, aucun
    JavaScript. */
@@ -18,9 +19,6 @@
    border-radius: 10px;
    background: var(--dbinv-panel);
    color: var(--dbinv-text);
-}
-
-.nis2-tiles {
    display: grid;
    grid-template-columns: repeat(6, minmax(0, 1fr));
    gap: 8px;

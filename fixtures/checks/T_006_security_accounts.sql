@@ -61,7 +61,8 @@ declare
       l_roles varchar2(4000) := pkg_dbinv_security.user_roles(p_username);
    begin
       check_that('roles de ' || p_username || ' = ' || nvl(p_expected, '(aucun)'),
-                 decode(l_roles, p_expected, 1, 0) = 1,
+                 -- decode is SQL only (PLS-00204): two NULLs are equal here too.
+                 l_roles = p_expected or ( l_roles is null and p_expected is null ),
                  'lu : ' || nvl(l_roles, '(aucun)'));
    end has_roles;
 begin

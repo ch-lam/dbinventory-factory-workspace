@@ -96,6 +96,7 @@ Choix du responsable, repris du dépôt `dbinventory` :
   `security { authorizationScheme }` (l'entrée Administration n'en avait pas avant #7).
 - **Jeu de démo** : après tout changement de règle, lancer `fixtures/check_baseline.sh` et
   **lire le diff**. On ne recapture (`--capture`) qu'un écart expliqué.
+- **Domaines de scoring libres** : `score_domain` (`fact_scoring`, `ref_scoring_weight`) n'a aucune contrainte ni table de référence ; un sixième domaine apparaît par simple ajout de données. La matrice Compliance & Security de la page 1 a cinq colonnes fixes plus `Other`, qui porte tout domaine hors des cinq : ne pas la réduire aux cinq.
 - **MR empilées** : une MR dont la base vient d'être mergée se re-cible sur `main`, sinon elle
   se merge dans une branche morte. C'est arrivé à la PR #42 de `dbinventory`.
 

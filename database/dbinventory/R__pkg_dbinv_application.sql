@@ -27,6 +27,25 @@
 --   that resolves to no database at all -- indistinguishable from an application
 --   nobody has attached yet.
 --
+-- WHO MAY WRITE (ticket #10)
+--   Inside an APEX session, every write routine of this package refuses the call
+--   (ORA-20042) unless the user holds the authorization Can Manage Registry (role
+--   DBA). The pages carry the same scheme on their buttons and processes; this is
+--   the second lock, for a request forged past them.
+--
+--   Outside an APEX session the check does not apply, on purpose: there is no
+--   signed-in user and no role to test, and the callers are trusted scripts run
+--   by the schema owner -- fixtures/load_fixtures.sh and fixtures/checks/ (which
+--   call create_application, add_group, add_document, link_entity...), and the
+--   transfers export_ref_data.sh / import_ref_data.sh through pkg_dbinv_transfer,
+--   which calls only fingerprint and set_reason. Whoever holds such a session
+--   could write the tables directly anyway, so refusing them here would protect
+--   nothing.
+--
+--   fingerprint, set_reason and current_reason are never checked: the journal
+--   triggers, the document trigger and pkg_dbinv_transfer call them, and none of
+--   them writes the registry by itself.
+--
 -- Prerequisite for stored documents: EXECUTE on SYS.DBMS_CRYPTO. A file that
 -- cannot be fingerprinted is refused rather than stored unverifiable. Documents
 -- carrying only a URL need no such grant, so the registry stays usable without
@@ -105,13 +124,21 @@ create or replace package pkg_dbinv_application as
       p_note            varchar2 default null
    ) return number;
 
+   -- Overwrites with what it is given, NULL included, like update_contact: its
+   -- caller is the group screen (page 82), which holds every field, and an
+   -- emptied box there means "remove this". It used to keep the old value of a
+   -- null parameter and could change neither the role nor the name, which is why
+   -- the screen wrote the table itself; nothing else called it (#10).
    procedure update_group (
       p_group_id        number,
+      p_group_type_code varchar2,
+      p_group_name      varchar2,
       p_contact_email   varchar2 default null,
       p_ldap_dn         varchar2 default null,
       p_ldap_group_name varchar2 default null,
       p_external_ref    varchar2 default null,
-      p_note            varchar2 default null
+      p_note            varchar2 default null,
+      p_reason          varchar2 default null
    );
 
    procedure remove_group ( p_group_id number, p_reason varchar2 default null );
@@ -178,6 +205,25 @@ create or replace package pkg_dbinv_application as
       p_review_months   number default 12
    ) return number;
 
+   -- Overwrites the description of a document, NULL included (the document
+   -- screen, page 85, holds every field). The file is replaced only when
+   -- p_content is given: the screen passes no content when nothing was uploaded,
+   -- and the stored file then stays. The fingerprint and the size are recomputed
+   -- by the trigger, never taken from the caller. Refuses (ORA-20038) to leave a
+   -- document with neither a file nor a link.
+   procedure update_document (
+      p_document_id     number,
+      p_title           varchar2,
+      p_doc_kind        varchar2,
+      p_description     varchar2 default null,
+      p_external_url    varchar2 default null,
+      p_review_due_date date default null,
+      p_file_name       varchar2 default null,
+      p_mime_type       varchar2 default null,
+      p_content         blob default null,
+      p_reason          varchar2 default null
+   );
+
    procedure remove_document ( p_document_id number, p_reason varchar2 default null );
 
    procedure record_document_review (
@@ -196,6 +242,18 @@ create or replace package pkg_dbinv_application as
       p_branch         varchar2 default null,
       p_note           varchar2 default null
    ) return number;
+
+   -- Overwrites, NULL included, for the same reason as update_group: its caller
+   -- is the source screen (page 84). The journal has no event for an edited
+   -- source (ref_app_evt_type_ck, V__006): only additions and removals show.
+   procedure update_source (
+      p_source_id   number,
+      p_repo_url    varchar2,
+      p_source_kind varchar2 default 'GIT',
+      p_branch      varchar2 default null,
+      p_note        varchar2 default null,
+      p_reason      varchar2 default null
+   );
 
    procedure remove_source ( p_source_id number, p_reason varchar2 default null );
 

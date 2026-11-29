@@ -15,6 +15,10 @@ page 84 (
         pageAccessProtection: argumentsMustHaveChecksum
         formAutoComplete: false
     }
+    readOnly {
+        type: expression
+        plsqlExpression: not apex_authorization.is_authorized('Can Manage Registry')
+    }
 
     region source (
         name: Source repository
@@ -239,6 +243,9 @@ page 84 (
         comments {
             comments: No confirmation prompt: APEXlang has no property for one, and confirmMessage is rejected as invalid. The confirmation is the remove mode instead (P84_MODE = REMOVE, opened from the trash icon of the application screen). Remove deactivates rather than deletes, and the journal keeps who did it.
         }
+        security {
+            authorizationScheme: @can-manage-registry
+        }
         serverSideCondition {
             type: itemIsNotNull
             item: P84_SOURCE_ID
@@ -260,6 +267,9 @@ page 84 (
         }
         behavior {
             action: submitPage
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
         serverSideCondition {
             type: itemIsNull
@@ -325,23 +335,23 @@ page 84 (
                       p_branch         => :P84_BRANCH,
                       p_note           => :P84_NOTE );
                 else
-                   -- Written directly rather than through the API: from a form,
-                   -- clearing a field is a deliberate act and must be able to blank
-                   -- it, which an nvl-based update cannot do. The journal is written
-                   -- by the trigger either way.
-                   pkg_dbinv_application.set_reason('edited from the source screen');
-                   update ref_application_source
-                      set source_kind = :P84_SOURCE_KIND,
-                          repo_url    = :P84_REPO_URL,
-                          branch      = :P84_BRANCH,
-                          note        = :P84_NOTE
-                    where source_id = :P84_SOURCE_ID;
-                   pkg_dbinv_application.set_reason(null);
+                   -- update_source overwrites, NULL included: from a form, clearing
+                   -- a field is a deliberate act and must be able to blank it.
+                   pkg_dbinv_application.update_source(
+                      p_source_id   => :P84_SOURCE_ID,
+                      p_repo_url    => :P84_REPO_URL,
+                      p_source_kind => :P84_SOURCE_KIND,
+                      p_branch      => :P84_BRANCH,
+                      p_note        => :P84_NOTE,
+                      p_reason      => 'edited from the source screen' );
                 end if;
                 ```
         }
         execution {
             sequence: 20
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
         serverSideCondition {
             whenButtonPressed: @save
@@ -364,6 +374,9 @@ page 84 (
         }
         execution {
             sequence: 30
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
         serverSideCondition {
             whenButtonPressed: @remove

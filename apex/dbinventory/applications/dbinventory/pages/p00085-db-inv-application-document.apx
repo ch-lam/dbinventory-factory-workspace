@@ -15,6 +15,10 @@ page 85 (
         pageAccessProtection: argumentsMustHaveChecksum
         formAutoComplete: false
     }
+    readOnly {
+        type: expression
+        plsqlExpression: not apex_authorization.is_authorized('Can Manage Registry')
+    }
 
     region document (
         name: Document
@@ -343,6 +347,9 @@ page 85 (
         comments {
             comments: This one really deletes the row, unlike the group and source screens which deactivate. A stored document is a BLOB, and keeping every superseded copy for ever is a different decision from keeping a contact entry. The journal keeps the title, the reason and the fingerprint, so what was withdrawn is still visible - which is the part that matters to a reader. It keeps the SHA-256 at every move of the file: DOCUMENT_ADDED when stored, DOCUMENT_REPLACED (old and new fingerprint) when a new file is uploaded over it, DOCUMENT_REMOVED when deleted.
         }
+        security {
+            authorizationScheme: @can-manage-registry
+        }
         serverSideCondition {
             type: itemIsNotNull
             item: P85_DOCUMENT_ID
@@ -363,6 +370,9 @@ page 85 (
         }
         behavior {
             action: submitPage
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
         serverSideCondition {
             type: expression
@@ -385,6 +395,9 @@ page 85 (
         }
         behavior {
             action: submitPage
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
         serverSideCondition {
             type: itemIsNull
@@ -491,35 +504,21 @@ page 85 (
                          p_mime_type      => l_mime,
                          p_content        => l_content );
                    else
-                      pkg_dbinv_application.set_reason('edited from the document screen');
-                      if l_has_file then
-                         -- A new file replaces the old one. The trigger recomputes
-                         -- the fingerprint and the size; neither is ever taken from
-                         -- the caller.
-                         update ref_application_document
-                            set doc_kind        = :P85_DOC_KIND,
-                                title           = :P85_TITLE,
-                                description     = :P85_DESCRIPTION,
-                                external_url    = :P85_EXTERNAL_URL,
-                                file_name       = l_file_name,
-                                mime_type       = l_mime,
-                                content         = l_content,
-                                review_due_date = :P85_REVIEW_DUE_DATE,
-                                updated_by      = :APP_USER,
-                                updated_date    = sysdate
-                          where document_id = :P85_DOCUMENT_ID;
-                      else
-                         update ref_application_document
-                            set doc_kind        = :P85_DOC_KIND,
-                                title           = :P85_TITLE,
-                                description     = :P85_DESCRIPTION,
-                                external_url    = :P85_EXTERNAL_URL,
-                                review_due_date = :P85_REVIEW_DUE_DATE,
-                                updated_by      = :APP_USER,
-                                updated_date    = sysdate
-                          where document_id = :P85_DOCUMENT_ID;
-                      end if;
-                      pkg_dbinv_application.set_reason(null);
+                      -- Without an upload, l_content stays null and the stored file
+                      -- is kept; with one, it replaces the old file. The trigger
+                      -- recomputes the fingerprint and the size: neither is ever
+                      -- taken from the caller.
+                      pkg_dbinv_application.update_document(
+                         p_document_id     => :P85_DOCUMENT_ID,
+                         p_title           => :P85_TITLE,
+                         p_doc_kind        => :P85_DOC_KIND,
+                         p_description     => :P85_DESCRIPTION,
+                         p_external_url    => :P85_EXTERNAL_URL,
+                         p_review_due_date => :P85_REVIEW_DUE_DATE,
+                         p_file_name       => l_file_name,
+                         p_mime_type       => l_mime,
+                         p_content         => l_content,
+                         p_reason          => 'edited from the document screen' );
                    end if;
 
                    delete from apex_application_temp_files
@@ -529,6 +528,9 @@ page 85 (
         }
         execution {
             sequence: 20
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
         serverSideCondition {
             whenButtonPressed: @save
@@ -553,6 +555,9 @@ page 85 (
         execution {
             sequence: 30
         }
+        security {
+            authorizationScheme: @can-manage-registry
+        }
         serverSideCondition {
             whenButtonPressed: @record-review
         }
@@ -574,6 +579,9 @@ page 85 (
         }
         execution {
             sequence: 40
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
         serverSideCondition {
             whenButtonPressed: @remove

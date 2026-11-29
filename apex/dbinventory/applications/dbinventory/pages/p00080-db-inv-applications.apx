@@ -234,7 +234,12 @@ page 80 (
                        u.environment,
                        u.instance_name,
                        u.hostname,
-                       d.instance_id
+                       d.instance_id,
+                       -- Les deux noms en texte simple, pour les roles qui ne
+                       -- rattachent pas (#10) : DB_NAME et INSTANCE_NAME restent
+                       -- les liens vers la page 83, reserves au DBA.
+                       u.db_name db_name_text,
+                       u.instance_name instance_name_text
                   from v_database_without_application u
                   join dim_database d on d.database_id = u.database_id
                 ```
@@ -303,6 +308,9 @@ page 80 (
                 linkText: #DB_NAME#
                 linkAttributes: title="Attach this database to an application"
             }
+            security {
+                authorizationScheme: @can-manage-registry
+            }
         )
 
         column INSTANCE_ID (
@@ -358,6 +366,45 @@ page 80 (
                 linkText: #INSTANCE_NAME#
                 linkAttributes: title="Attach the whole instance to an application"
             }
+            security {
+                authorizationScheme: @can-manage-registry
+            }
+        )
+
+        column DB_NAME_TEXT (
+            reportColumnQueryId: 8
+            derivedColumn: N
+            heading {
+                heading: Database
+            }
+            layout {
+                sequence: 21
+            }
+            serverSideCondition {
+                type: expression
+                plsqlExpression: not apex_authorization.is_authorized('Can Manage Registry')
+            }
+            comments {
+                comments: The database name as plain text, for the roles that cannot attach (#10). The link column next to it opens the attachment dialog and is rendered for Can Manage Registry only; exactly one of the two shows.
+            }
+        )
+
+        column INSTANCE_NAME_TEXT (
+            reportColumnQueryId: 9
+            derivedColumn: N
+            heading {
+                heading: Instance
+            }
+            layout {
+                sequence: 51
+            }
+            serverSideCondition {
+                type: expression
+                plsqlExpression: not apex_authorization.is_authorized('Can Manage Registry')
+            }
+            comments {
+                comments: The instance name as plain text, for the roles that cannot attach (#10). The link column next to it opens the attachment dialog and is rendered for Can Manage Registry only; exactly one of the two shows.
+            }
         )
 
         column HOSTNAME (
@@ -393,6 +440,9 @@ page 80 (
                 clearCache: 81
             }
             warnOnUnsavedChanges: doNotCheck
+        }
+        security {
+            authorizationScheme: @can-manage-registry
         }
     )
 

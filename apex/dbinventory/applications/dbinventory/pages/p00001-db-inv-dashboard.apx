@@ -413,7 +413,6 @@ page 1 (
             templateOptions: [
                 #DEFAULT#
                 t-Region--noPadding
-                t-Region--noBorder
                 t-Region--stacked
                 t-Region--scrollBody
             ]

@@ -123,7 +123,7 @@ Choix du responsable, repris du dépôt `dbinventory` :
   en AL32UTF8). Tester une de ces requêtes sous SQLcl : `set define '~'`, sinon `&#183;` y est
   pris pour une substitution.
 - **Graphiques de la page 1 en panneaux doux** : les six régions de graphique portent
-  `cssClasses: dbinv-chart-panel`, les options de modèle `t-Region--noBorder` (sans `i-h320`) et
+  `cssClasses: dbinv-chart-panel`, les options de modèle `t-Region--noBorder` (`t-Region--stacked` pour Environments, même groupe d'options ; sans `i-h320`) et
   `chartLayout { height: 240 }` ; le CSS est à la fin de `css/coverage.css`. Il vise, sous notre
   classe, quatre classes internes d'Universal Theme : `.t-Region` (fond, coins, sans bordure ni
   ombre), `.t-Region-header` (bandeau transparent), `.t-Region-title` (petit titre en capitales

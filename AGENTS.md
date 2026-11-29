@@ -111,6 +111,17 @@ Choix du responsable, repris du dépôt `dbinventory` :
   vise que des classes `dbinv-*` et nos variables. Pour la tester sans session APEX, envelopper le
   corps dans une fonction locale et afficher le CLOB par `dbms_output` ; `apex_page.get_url` rend
   alors `f?p=:21::::21:P21_DOMAIN:Backup`, sans session ni somme de contrôle.
+- **Palette commune** : les variables `--dbinv-*` (statuts adoucis, gris, piste, fonds, texte,
+  accents des plateformes, `--dbinv-derog` pour DEROGATED) vivent une seule fois, sur `:root`,
+  dans `css/dbinv-palette.css`. La page 1 (avec `coverage.css`) et les pages 25/26, 35/36, 45/46
+  (avec `nis2.css`) le chargent **avant** leur CSS propre, dans `css { fileUrls: [ … ] }`. Une
+  page qui utilise la palette sans charger ce fichier perd toutes ses couleurs en silence. Pas de
+  copie des variables dans un autre fichier ; une couleur nouvelle s'ajoute là.
+- **Bande Posture NIS2** : six requêtes `*-nis2` identiques au type d'entité et à l'item près ;
+  en changer une, c'est changer les six. Le balisage est complet dans une seule colonne
+  (`escapeSpecialChars: false`) ; un séparateur est écrit `&#183;` (jamais `chr(183)`, invalide
+  en AL32UTF8). Tester une de ces requêtes sous SQLcl : `set define '~'`, sinon `&#183;` y est
+  pris pour une substitution.
 - **MR empilées** : une MR dont la base vient d'être mergée se re-cible sur `main`, sinon elle
   se merge dans une branche morte. C'est arrivé à la PR #42 de `dbinventory`.
 

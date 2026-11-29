@@ -14,25 +14,12 @@
      --dbinv-ok < 97 %, --dbinv-info au-dela, --dbinv-neutral si l'inventaire
      est vide), avec une fine barre et le pourcentage.
 
-   Uniquement des classes dbinv-* et les variables ci-dessous, declarees une
-   seule fois : aucune classe interne d'APEX, aucun JavaScript. La palette est
-   la notre, sombre comme vita-dark, et ne suit pas les variables du theme. */
+   Uniquement des classes dbinv-* et les variables de la palette commune
+   css/dbinv-palette.css (chargee avant ce fichier, par la page 1) : aucune
+   classe interne d'APEX, aucun JavaScript. */
 
 .dbinv-pcards,
 .dbinv-band {
-   --dbinv-ok: #4cc38a;
-   --dbinv-warn: #e3b341;
-   --dbinv-crit: #e5676b;
-   --dbinv-info: #5aa9e6;
-   --dbinv-neutral: #8b9096;
-   --dbinv-track: #2e3034;
-   --dbinv-panel: #232427;
-   --dbinv-card: #1b1c1f;
-   --dbinv-text: #e6e8ea;
-   --dbinv-c-oracle: #5aa9e6;
-   --dbinv-c-mssql: #4fc1d4;
-   --dbinv-c-postgres: #55c7b6;
-   --dbinv-c-mysql: #7fb98f;
    color: var(--dbinv-text);
 }
 

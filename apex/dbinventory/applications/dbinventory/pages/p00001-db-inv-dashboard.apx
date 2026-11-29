@@ -10,7 +10,10 @@ page 1 (
         cursorFocus: doNotFocusCursor
     }
     css {
-        fileUrls: #APP_FILES#css/coverage.css
+        fileUrls: [
+            #APP_FILES#css/dbinv-palette.css
+            #APP_FILES#css/coverage.css
+        ]
     }
     security {
         pageAccessProtection: argumentsMustHaveChecksum

@@ -49,6 +49,30 @@ create or replace package body pkg_dbinv_exception as
    end require_status;
 
 
+   -- A decision (approve, reject, revoke) is taken in the application, by a
+   -- user holding Can Decide Derogation (RSSI, DPO), and in that user's name.
+   -- Outside an APEX session there is no signed-in user and no role to check:
+   -- refused too, rather than trusting whoever runs the call. Returns the user
+   -- the decision is recorded under.
+   function require_decider ( p_exception_id number, p_action varchar2 ) return varchar2 is
+      l_user varchar2(255 char) := sys_context('APEX$SESSION', 'APP_USER');
+   begin
+      if sys_context('APEX$SESSION', 'APP_SESSION') is null or l_user is null then
+         raise_application_error(-20028,
+            'Cannot ' || p_action || ' derogation ' || p_exception_id || ' outside the dbInventory '
+            || 'application: a decision on a derogation is taken there, by a signed-in user '
+            || 'with the RSSI or DPO role, and recorded in that user''s name.');
+      end if;
+      if not apex_authorization.is_authorized('Can Decide Derogation') then
+         raise_application_error(-20028,
+            'Cannot ' || p_action || ' derogation ' || p_exception_id || ': ' || l_user
+            || ' holds neither the RSSI nor the DPO role, and only they decide on a derogation. '
+            || 'A role granted since sign-in counts from the next sign-in.');
+      end if;
+      return l_user;
+   end require_decider;
+
+
    -- DBMS_CRYPTO is reached through dynamic SQL so this package still compiles
    -- where the grant is missing: the failure then surfaces at upload time with an
    -- actionable message, instead of leaving the whole API uninstallable.
@@ -244,9 +268,11 @@ create or replace package body pkg_dbinv_exception as
 
    procedure approve (
       p_exception_id number,
-      p_approver     varchar2 default nvl(sys_context('APEX$SESSION','APP_USER'), user),
       p_note         varchar2 default null
    ) is
+      -- The signed-in user, never a value from the page: a typed approver name
+      -- was enough to approve one's own derogation.
+      l_approver   varchar2(255 char) := require_decider(p_exception_id, 'approve');
       l_created_by ref_exception.created_by%type;
       l_replaces   ref_exception.replaces_exception_id%type;
       l_in_force   ref_exception.start_date%type;
@@ -257,14 +283,14 @@ create or replace package body pkg_dbinv_exception as
 
       -- Checked here as well as by the table constraint: the error raised from
       -- the API names the reason, where the constraint would only name itself.
-      if upper(p_approver) = upper(l_created_by) then
+      if upper(l_approver) = upper(l_created_by) then
          raise_application_error(-20024,
             'A derogation cannot be approved by the person who created it (' || l_created_by || '). '
             || 'Approval must come from a different person, typically the SSI or operations manager.');
       end if;
 
       update ref_exception
-         set status = 'APPROVED', approved_by = p_approver, approval_date = sysdate,
+         set status = 'APPROVED', approved_by = l_approver, approval_date = sysdate,
              review_due_date = nvl(review_due_date, add_months(trunc(sysdate), c_review_months)),
              -- A renewal comes into force at the second it is approved, unless a
              -- later start was chosen: the derogation it replaces covers up to
@@ -276,7 +302,7 @@ create or replace package body pkg_dbinv_exception as
       returning start_date into l_in_force;
 
       journal(p_exception_id, 'APPROVED', p_note, null,
-              'approved by ' || p_approver
+              'approved by ' || l_approver
               || case when l_replaces is not null
                       then ', in force from ' || to_char(l_in_force, 'YYYY-MM-DD HH24:MI:SS') end);
 
@@ -289,30 +315,32 @@ create or replace package body pkg_dbinv_exception as
                 updated_by = nvl(sys_context('APEX$SESSION','APP_USER'), user), updated_date = sysdate
           where exception_id = l_replaces;
          journal(l_replaces, 'SUPERSEDED', 'Superseded by derogation ' || p_exception_id
-                                           || ', approved by ' || p_approver
+                                           || ', approved by ' || l_approver
                                            || ', covering until ' || to_char(l_in_force, 'YYYY-MM-DD HH24:MI:SS'));
       end if;
    end approve;
 
 
    procedure reject ( p_exception_id number, p_reason varchar2 ) is
+      l_decider varchar2(255 char) := require_decider(p_exception_id, 'reject');
    begin
       require_status(p_exception_id, 'SUBMITTED');
       update ref_exception
          set status = 'REJECTED', rejected_reason = p_reason,
-             updated_by = nvl(sys_context('APEX$SESSION','APP_USER'), user), updated_date = sysdate
+             updated_by = l_decider, updated_date = sysdate
        where exception_id = p_exception_id;
       journal(p_exception_id, 'REJECTED', p_reason);
    end reject;
 
 
    procedure revoke_exception ( p_exception_id number, p_reason varchar2 ) is
+      l_decider varchar2(255 char) := require_decider(p_exception_id, 'revoke');
    begin
       require_status(p_exception_id, 'DRAFT,SUBMITTED,APPROVED');
       update ref_exception
-         set status = 'REVOKED', revoked_by = nvl(sys_context('APEX$SESSION','APP_USER'), user), revoked_date = sysdate,
+         set status = 'REVOKED', revoked_by = l_decider, revoked_date = sysdate,
              revoke_reason = p_reason, active = 0,
-             updated_by = nvl(sys_context('APEX$SESSION','APP_USER'), user), updated_date = sysdate
+             updated_by = l_decider, updated_date = sysdate
        where exception_id = p_exception_id;
       journal(p_exception_id, 'REVOKED', p_reason);
    end revoke_exception;

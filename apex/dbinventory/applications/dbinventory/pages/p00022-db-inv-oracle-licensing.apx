@@ -68,7 +68,12 @@ page 22 (
                        case when f.is_compliant = 0 and f.exception_id is null and p.pend_id is null
                             then 'Grant' end grant_label,
                        f.rule_code,
-                       u.reported_usage
+                       u.reported_usage,
+                       -- Le libelle Grant en texte simple, pour les roles qui ne
+                       -- demandent pas de derogation (#9) : meme condition que
+                       -- grant_label, qui reste le texte du lien RULE_CODE.
+                       case when f.is_compliant = 0 and f.exception_id is null and p.pend_id is null
+                            then 'Grant' end grant_text
                   from v_oracle_lms_usage u
                   -- the latest LICENSING run, not the latest run of anything: a
                   -- rescore of another domain must not empty this page. Joined
@@ -330,6 +335,27 @@ page 22 (
             }
         )
 
+        column GRANT_TEXT (
+            reportColumnQueryId: 20
+            derivedColumn: N
+            heading {
+                heading: Derogation
+            }
+            layout {
+                sequence: 131
+            }
+            sorting {
+                sortable: false
+            }
+            serverSideCondition {
+                type: expression
+                plsqlExpression: not apex_authorization.is_authorized('Can Request Derogation')
+            }
+            comments {
+                comments: The Derogation column as plain text, for the roles that cannot request a derogation (#9). RULE_CODE carries the link to page 71 and is rendered for Can Request Derogation only; exactly one of the two shows.
+            }
+        )
+
         column RULE_CODE (
             reportColumnQueryId: 18
             derivedColumn: N
@@ -352,6 +378,9 @@ page 22 (
             }
             sorting {
                 sortable: false
+            }
+            security {
+                authorizationScheme: @can-request-derogation
             }
             comments {
                 comments: Opens the derogation dialog scoped to this finding. A licence the CHL holds is recorded there, with the contract attached as a LICENSE document.

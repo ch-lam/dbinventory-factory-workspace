@@ -21,6 +21,9 @@ list activity-reports (
         userDefinedAttributes {
             1: Report of errors logged by this application
         }
+        security {
+            authorizationScheme: @administration-rights
+        }
     )
 
     entry automations-log (
@@ -51,6 +54,9 @@ list activity-reports (
                 and l.application_id = :APP_ID
                 ```
         }
+        security {
+            authorizationScheme: @administration-rights
+        }
     )
 
     entry dashboard (
@@ -70,6 +76,9 @@ list activity-reports (
         userDefinedAttributes {
             1: View application activity metrics
         }
+        security {
+            authorizationScheme: @administration-rights
+        }
     )
 
     entry page-performance (
@@ -88,6 +97,9 @@ list activity-reports (
         }
         userDefinedAttributes {
             1: Report of activity and performance by application page
+        }
+        security {
+            authorizationScheme: @administration-rights
         }
     )
 
@@ -109,6 +121,9 @@ list activity-reports (
         userDefinedAttributes {
             1: Report of each page view by user including date of access and elapsed time
         }
+        security {
+            authorizationScheme: @administration-rights
+        }
     )
 
     entry top-users (
@@ -127,6 +142,9 @@ list activity-reports (
         }
         userDefinedAttributes {
             1: Report of page views aggregated by user
+        }
+        security {
+            authorizationScheme: @administration-rights
         }
     )
 
@@ -243,6 +261,58 @@ list navigation-menu (
         link {
             target: {
                 page: 10001
+            }
+        }
+        security {
+            authorizationScheme: @administration-rights
+        }
+    )
+
+    entry users (
+        label: Utilisateurs
+        icon {
+            imageIconCssClasses: fa-users
+        }
+        layout {
+            sequence: 10020
+            parentEntry: @administration
+        }
+        isCurrent {
+            type: pages
+            pages: [
+                10020
+                10021
+            ]
+        }
+        link {
+            target: {
+                page: 10020
+            }
+        }
+        security {
+            authorizationScheme: @administration-rights
+        }
+    )
+
+    entry groups (
+        label: Groupes
+        icon {
+            imageIconCssClasses: fa-key
+        }
+        layout {
+            sequence: 10022
+            parentEntry: @administration
+        }
+        isCurrent {
+            type: pages
+            pages: [
+                10022
+                10023
+            ]
+        }
+        link {
+            target: {
+                page: 10022
             }
         }
         security {

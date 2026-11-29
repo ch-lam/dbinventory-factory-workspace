@@ -349,3 +349,43 @@ lov view-as-report-chart (
 
 )
 
+lov security-group (
+    name: SECURITY_GROUP
+    source {
+        type: sqlQuery
+        sqlQuery:
+            ```sql
+            select g.label || ' (rôle ' || r.role_code || ')' d,
+                   g.group_code r,
+                   r.sort_order o
+              from ref_security_group g
+              join ref_security_role r on r.role_id = g.role_id
+             order by 3
+            ```
+    }
+    columnMapping {
+        return: R
+        display: D
+    }
+    comments {
+        comments: The 5 frozen groups of ticket 7, each shown with its role, which the user form of page 10021 cannot change. Returns the group code, what pkg_dbinv_security.create_user and update_user take, separated by colons.
+    }
+)
+
+lov security-user-active (
+    name: SECURITY_USER_ACTIVE
+    source {
+        type: sqlQuery
+        sqlQuery:
+            ```sql
+            select 'Actif : peut se connecter' d, '1' r, 1 o from dual
+            union all select 'Inactif : connexion refusée', '0', 2 from dual
+             order by 3
+            ```
+    }
+    columnMapping {
+        return: R
+        display: D
+    }
+)
+

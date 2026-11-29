@@ -76,7 +76,14 @@ Choix du responsable, repris du dépôt `dbinventory` :
   - le SQL d'un `.apx` garde des parenthèses équilibrées, sinon l'audit hors ligne perd le
     scope des régions ;
   - une colonne à retirer de l'écran passe en `type: hidden` et reste dans la requête (des
-    liens et des rangs l'adressent).
+    liens et des rangs l'adressent) ;
+  - des cases à cocher sur une LOV (valeurs séparées par `:`) sont un item
+    `type: checkboxGroup` ; `type: checkbox` est la case unique, et refuse le bloc `lov` avec
+    `Invalid property: type` puis `Invalid property: lov`.
+- **SQLcl sur l'hôte de la factory** : ne pas exporter `JDK_JAVA_OPTIONS` (conseil du skill
+  `apex-field-notes`) devant `sql`. La ligne `NOTE: Picked up JDK_JAVA_OPTIONS` casse le test de
+  version du lanceur, qui répond « SQLcl requires Java 11 and above » sans rien lancer ;
+  `apex validate` est propre sans elle.
 - **Droits (RBAC, #7)** : la connexion se fait sur `ref_security_user` (`pkg_dbinv_security`).
   Les rôles `INFRA`, `DBA`, `RSSI`, `DPO`, `ADMIN` sont activés à la connexion comme groupes
   dynamiques ; un schéma d'autorisation les teste en `isInRoleOrGroup` avec

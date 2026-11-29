@@ -30,7 +30,7 @@ node fixtures/generate.mjs
 
 # Les contrôles qui ont besoin du jeu de démonstration vivent dans fixtures/checks/ :
 # T_001 (registre applicatif), T_003 (assertions, lancé par check_baseline.sh),
-# T_004 (promotion), T_005 (export/import) et T_006 (connexion). Ils ne peuvent pas être des T__ de
+# T_004 (promotion), T_005 (export/import), T_006 (connexion) et T_007 (administration). Ils ne peuvent pas être des T__ de
 # database/dbinventory/ : migrate.sh les jouerait aussi en DEV, qui n'a pas de démo.
 sql -S -name DEMO_DBINVENTORY_dbinventory @fixtures/checks/T_001_application_model.sql
 sql -S -name DEMO_DBINVENTORY_dbinventory @fixtures/checks/T_005_ref_data_transfer.sql
@@ -43,6 +43,10 @@ sql -S -name DEMO_DBINVENTORY_dbinventory @fixtures/checks/T_004_discovery_promo
 # refusé hors DEMO. Puis T_006 : authenticate accepte et refuse ce qu'il faut.
 sql -S -name DEMO_DBINVENTORY_dbinventory @fixtures/demo_security_accounts.sql
 sql -S -name DEMO_DBINVENTORY_dbinventory @fixtures/checks/T_006_security_accounts.sql
+
+# T_007 : hors session APEX ADMIN, l'administration des utilisateurs (#8) refuse tout
+# (create_user, update_user, set_user_groups, set_ad_group_name -> -20710). N'écrit rien.
+sql -S -name DEMO_DBINVENTORY_dbinventory @fixtures/checks/T_007_security_admin_guard.sql
 
 # La chaîne elle-même : les .lst régénérés DEPUIS LA BASE
 DBINVENTORY_CONN_NAME=DEMO_DBINVENTORY_dbinventory \

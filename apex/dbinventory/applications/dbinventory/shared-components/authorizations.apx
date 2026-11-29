@@ -14,7 +14,7 @@ authorization administration-rights (
         evaluationType: perSession
     }
     comments {
-        comments: Administration and pages 10000 to 10016, and their menu entries. The role codes are the dynamic groups enabled at sign-in by pkg_dbinv_security.post_authenticate.
+        comments: Administration and pages 10000 to 10023 (users and groups since ticket 8), their buttons and processes, and their menu entries. The role codes are the dynamic groups enabled at sign-in by pkg_dbinv_security.post_authenticate.
     }
 )
 

@@ -118,8 +118,12 @@ Choix du responsable, repris du dépôt `dbinventory` :
   page qui utilise la palette sans charger ce fichier perd toutes ses couleurs en silence. Pas de
   copie des variables dans un autre fichier ; une couleur nouvelle s'ajoute là.
 - **Bande Posture NIS2** : six requêtes `*-nis2` identiques au type d'entité et à l'item près ;
-  en changer une, c'est changer les six. Le balisage est complet dans une seule colonne
-  (`escapeSpecialChars: false`) ; un séparateur est écrit `&#183;` (jamais `chr(183)`, invalide
+  en changer une, c'est changer les six. La région prend le modèle sans habillage
+  `@/blank-with-attributes` (aucune bordure ni ombre de modèle) ; le panneau (`--dbinv-panel`,
+  coins de 10 px, marge de `.dbinv-kgroup`) est dessiné par `.nis2-band` dans `css/nis2.css`, sans
+  classe interne d'APEX. Ni titre de bande ni ligne secondaire : une tuile = chiffre + titre du
+  domaine. Le balisage est complet dans une seule colonne
+  (`escapeSpecialChars: false`) ; le séparateur de l'info-bulle est écrit `&#183;` (jamais `chr(183)`, invalide
   en AL32UTF8). Tester une de ces requêtes sous SQLcl : `set define '~'`, sinon `&#183;` y est
   pris pour une substitution.
 - **Graphiques de la page 1 en panneaux doux** : les six régions de graphique portent

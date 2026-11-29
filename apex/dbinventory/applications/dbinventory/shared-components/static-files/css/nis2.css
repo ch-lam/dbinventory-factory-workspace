@@ -4,28 +4,21 @@
    css/dbinv-palette.css, qui porte les variables : aucune couleur ici.
 
    Une tuile (.nis2-tile) : chiffre (.nis2-value), titre du domaine
-   (.nis2-label), ligne secondaire (.nis2-sub : ce que compte le chiffre, puis
-   l'article). Le statut vient de la classe is-critical / is-warning / is-ok /
-   is-waived ; sans classe, la tuile est GRISE : une classe oubliee ne peut pas
-   faire passer un trou pour un vert.
+   (.nis2-label). Le panneau (.nis2-band) reprend celui des groupes de la page 1
+   (--dbinv-panel, coins de 10px, marge .dbinv-kgroup) et porte aussi la grille
+   de six colonnes. Le statut vient de la classe is-critical / is-warning /
+   is-ok / is-waived ; sans classe, la tuile est GRISE : une classe oubliee ne
+   peut pas faire passer un trou pour un vert.
 
-   Uniquement des classes nis2-* et dbinv-*, aucune classe interne d'APEX, aucun
+   Uniquement des classes nis2-*, aucune classe interne d'APEX, aucun
    JavaScript. */
 
 .nis2-band {
+   box-sizing: border-box;
+   padding: 10px 12px;
+   border-radius: 10px;
+   background: var(--dbinv-panel);
    color: var(--dbinv-text);
-}
-
-.nis2-h {
-   margin-bottom: 4px;
-   font-size: 11px;
-   font-weight: 600;
-   letter-spacing: .06em;
-   text-transform: uppercase;
-   color: var(--dbinv-neutral);
-}
-
-.nis2-tiles {
    display: grid;
    grid-template-columns: repeat(6, minmax(0, 1fr));
    gap: 8px;
@@ -65,15 +58,8 @@
    color: var(--nis2-accent);
 }
 
-.nis2-sub {
-   display: block;
-   font-size: 11px;
-   line-height: 1.3;
-   color: var(--dbinv-neutral);
-}
-
-/* La region masque son titre (t-Region--removeHeader) ; le titre de la bande est
-   .nis2-h. L'en-tete de colonne du rapport se masque ici, faute d'option dans le
-   gabarit de rapport Standard. */
+/* La region est sans habillage (modele @/blank-with-attributes) : le panneau est
+   .nis2-band. Seul l'en-tete de colonne du rapport se masque ici, faute d'option
+   dans le gabarit de rapport Standard. */
 .nis2-region thead { display: none; }
 .nis2-region td { padding: 0; border: none; }

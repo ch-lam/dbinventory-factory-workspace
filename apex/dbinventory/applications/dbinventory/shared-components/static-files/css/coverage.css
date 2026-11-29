@@ -1,88 +1,317 @@
-/* Couverture applicative du dashboard (page 1, region application-coverage),
-   et pastille d'evolution des compteurs Databases (en fin de fichier).
+/* Dashboard (page 1) : cartes Compliance & Security (region compliance) et bande
+   de compteurs (region counters-band). Les deux regions sont du contenu
+   dynamique PL/SQL qui rend du HTML a classes dbinv-*, style ici.
    Declaree par la page 1 via css { fileUrls }, et nulle part ailleurs.
 
-   Les deux badges « DBs attached to Apps » et « DBs not attached to Apps »
-   prennent la couleur du ratio bases attachees / toutes les bases, calcule
-   dans la requete de la region (colonne COVERAGE_CLASS) :
-     is-critical < 25 %, is-warning < 75 %, is-ok < 97 %, is-full >= 97 %,
-     is-none quand l'inventaire est vide.
+   - Cartes (.dbinv-pcards) : une carte par plateforme, une ligne par domaine
+     (nom, barre de score avec reperes a 70 % et 90 %, score). Le statut
+     (is-ok / is-warn / is-crit, seuils 90 / 70) donne la couleur de la barre,
+     du nom du domaine et du score ; is-na, sans score, est une ligne grise qui n'est pas un lien.
+   - Bande (.dbinv-band) : deux groupes de tuiles. Plateformes : chiffre, libelle,
+     pastille d'evolution (.dbinv-dp is-up / is-down ; absente sans collecte
+     precedente). Couverture : la tuile prend la couleur du ratio bases
+     attachees / toutes les bases (--dbinv-crit < 25 %, --dbinv-warn < 75 %,
+     --dbinv-ok < 97 %, --dbinv-info au-dela, --dbinv-neutral si l'inventaire
+     est vide), avec une fine barre et le pourcentage.
 
-   Le template Badge List n'offre aucune classe par colonne : la couleur y vient
-   de la position (u-colors sur la liste). La classe est donc portee par le lien
-   de la colonne (linkAttributes), a l'interieur du badge, et :has() la remonte
-   jusqu'au fond du badge. Le prefixe .dbinv-coverage (classe de la region)
-   donne la specificite qu'il faut pour passer devant
-   .u-colors > :nth-child(n) .u-color.
+   - Panneaux de graphiques (.dbinv-chart-panel) : les six graphiques de la
+     page 1, meme panneau que les groupes de la bande (fond --dbinv-panel,
+     coins de 10 px, ni bordure ni ombre) et titre en petites capitales grises
+     comme .dbinv-kgh. Pose par cssClasses sur la region.
 
-   Variables de theme, jamais de couleur en dur -- comme nis2.css, le badge doit
-   suivre vita-dark. La palette est celle des cartes Compliance & Security de la
-   meme page (u-color-9 / 7 / 4 : Critical / Warning / OK), plus u-color-1 pour
-   le bleu : toute la page parle le meme code couleur. Les --ut-palette-danger
-   et consorts, d'abord essayes, donnaient un rouge trop agressif. */
+   Uniquement des classes dbinv-* et les variables de la palette commune
+   css/dbinv-palette.css (chargee avant ce fichier, par la page 1) : aucun
+   JavaScript. Seule exception, la section « Panneaux de graphiques » : elle
+   vise la structure du modele de region Universal Theme, toujours sous
+   .dbinv-chart-panel (voir la section). */
 
-.dbinv-coverage .t-BadgeList-item:has(.dbinv-cov.is-critical) .t-BadgeList-wrap {
-   background-color: var(--u-color-9);
-   color: var(--u-color-9-contrast);
+.dbinv-pcards,
+.dbinv-band {
+   color: var(--dbinv-text);
 }
 
-.dbinv-coverage .t-BadgeList-item:has(.dbinv-cov.is-warning) .t-BadgeList-wrap {
-   background-color: var(--u-color-7);
-   color: var(--u-color-7-contrast);
+/* Cartes Compliance & Security */
+
+.dbinv-pcards {
+   display: grid;
+   grid-template-columns: repeat(4, minmax(0, 1fr));
+   gap: 12px;
 }
 
-.dbinv-coverage .t-BadgeList-item:has(.dbinv-cov.is-ok) .t-BadgeList-wrap {
-   background-color: var(--u-color-4);
-   color: var(--u-color-4-contrast);
+.dbinv-pcard {
+   box-sizing: border-box;
+   min-width: 0;
+   padding: 10px 12px;
+   border-radius: 8px;
+   background: var(--dbinv-card);
 }
 
-.dbinv-coverage .t-BadgeList-item:has(.dbinv-cov.is-full) .t-BadgeList-wrap {
-   background-color: var(--u-color-1);
-   color: var(--u-color-1-contrast);
+.dbinv-pcard-h {
+   display: flex;
+   flex-wrap: wrap;
+   align-items: baseline;
+   gap: 2px 10px;
+   margin-bottom: 6px;
 }
 
-.dbinv-coverage .t-BadgeList-item:has(.dbinv-cov.is-none) .t-BadgeList-wrap {
-   background-color: var(--ut-component-highlight-background-color);
-   color: var(--ut-component-text-default-color);
-}
-
-/* Le chiffre est un lien : sans ceci il garde la couleur de lien du theme au
-   lieu du contraste de la couleur de fond. */
-.dbinv-coverage .dbinv-cov {
-   color: inherit;
-}
-
-/* Pastille d'evolution des compteurs Databases (page 1, region databases,
-   classe dbinv-db-trend). Le solde depuis le snapshot precedent de la meme
-   plateforme, calcule dans la requete (colonnes *_DELTA / *_DCLASS) :
-     is-up   solde positif ou nul  -> vert (u-color-4, comme les cartes OK)
-     is-down solde negatif         -> rouge (u-color-9, comme Critical)
-     is-none aucun snapshot precedent -> pas de pastille.
-   Le badge garde sa couleur de position : la pastille se detache par un
-   liseret de la couleur de fond de la page, pas par une couleur du badge. */
-
-.dbinv-db-trend .dbinv-delta {
-   display: inline-block;
-   margin-left: .35em;
-   padding: 0 .5em;
-   border-radius: 999px;
-   font-size: .45em;
+.dbinv-pcard-h b {
+   font-size: 14px;
    font-weight: 700;
-   line-height: 1.7;
-   vertical-align: super;
-   box-shadow: 0 0 0 2px var(--ut-body-background-color, #fff);
 }
 
-.dbinv-db-trend .dbinv-delta.is-up {
-   background-color: var(--u-color-4);
-   color: var(--u-color-4-contrast);
+.dbinv-pcard-h i {
+   font-style: normal;
+   font-size: 12px;
+   color: var(--dbinv-neutral);
 }
 
-.dbinv-db-trend .dbinv-delta.is-down {
-   background-color: var(--u-color-9);
-   color: var(--u-color-9-contrast);
+.dbinv-pcard-h small {
+   margin-left: auto;
+   font-size: 11px;
+   color: var(--dbinv-neutral);
 }
 
-.dbinv-db-trend .dbinv-delta.is-none {
-   display: none;
+.dbinv-prow {
+   display: grid;
+   grid-template-columns: 4.6rem minmax(0, 1fr) 2.6rem;
+   align-items: center;
+   gap: 8px;
+   padding: 3px 4px;
+   border-radius: 4px;
+   color: inherit;
+   text-decoration: none;
+   --dbinv-st: var(--dbinv-neutral);
+}
+
+.dbinv-prow.is-ok { --dbinv-st: var(--dbinv-ok); }
+.dbinv-prow.is-warn { --dbinv-st: var(--dbinv-warn); }
+.dbinv-prow.is-crit { --dbinv-st: var(--dbinv-crit); }
+
+a.dbinv-prow:hover,
+a.dbinv-prow:focus-visible {
+   background: color-mix(in srgb, var(--dbinv-text) 6%, transparent);
+   color: inherit;
+   text-decoration: none;
+}
+
+a.dbinv-prow:focus-visible {
+   outline: 2px solid var(--dbinv-text);
+   outline-offset: 1px;
+}
+
+.dbinv-dn {
+   min-width: 0;
+   overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
+   font-size: 12px;
+   color: var(--dbinv-st);
+}
+
+.dbinv-track {
+   position: relative;
+   display: block;
+   height: 6px;
+   border-radius: 3px;
+   background: var(--dbinv-track);
+}
+
+.dbinv-track b {
+   display: block;
+   height: 100%;
+   border-radius: 3px;
+   background: var(--dbinv-st);
+}
+
+.dbinv-track em {
+   position: absolute;
+   top: 0;
+   bottom: 0;
+   width: 1px;
+   background: color-mix(in srgb, var(--dbinv-neutral) 50%, transparent);
+}
+
+.dbinv-val {
+   text-align: end;
+   font-size: 12px;
+   font-weight: 700;
+   color: var(--dbinv-st);
+}
+
+.dbinv-prow.is-na .dbinv-val {
+   font-weight: 400;
+}
+
+/* Bande de compteurs */
+
+.dbinv-band {
+   display: grid;
+   grid-template-columns: 4fr 3fr;
+   gap: 12px;
+}
+
+.dbinv-kgroup {
+   box-sizing: border-box;
+   min-width: 0;
+   padding: 10px 12px;
+   border-radius: 10px;
+   background: var(--dbinv-panel);
+}
+
+.dbinv-kgh {
+   margin-bottom: 8px;
+   font-size: 11px;
+   font-weight: 600;
+   letter-spacing: .06em;
+   text-transform: uppercase;
+   color: var(--dbinv-neutral);
+}
+
+.dbinv-kts {
+   display: grid;
+   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+   gap: 8px;
+}
+
+.dbinv-kt {
+   position: relative;
+   box-sizing: border-box;
+   display: flex;
+   flex-direction: column;
+   min-width: 0;
+   padding: 8px 10px 9px 12px;
+   overflow: hidden;
+   border-left: 3px solid var(--dbinv-accent, var(--dbinv-neutral));
+   border-radius: 8px;
+   background: color-mix(in srgb, var(--dbinv-accent, var(--dbinv-neutral)) 12%, transparent);
+   color: inherit;
+   text-decoration: none;
+}
+
+a.dbinv-kt:hover,
+a.dbinv-kt:focus-visible {
+   background: color-mix(in srgb, var(--dbinv-accent, var(--dbinv-neutral)) 20%, transparent);
+   color: inherit;
+   text-decoration: none;
+}
+
+a.dbinv-kt:focus-visible {
+   outline: 2px solid var(--dbinv-text);
+   outline-offset: 1px;
+}
+
+.dbinv-kv {
+   font-size: 24px;
+   font-weight: 700;
+   line-height: 1.15;
+}
+
+.dbinv-kt.is-zero .dbinv-kv {
+   color: var(--dbinv-neutral);
+}
+
+.dbinv-kl {
+   overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
+   font-size: 12px;
+   color: var(--dbinv-neutral);
+}
+
+.dbinv-dp {
+   position: absolute;
+   top: 6px;
+   right: 6px;
+   padding: 0 7px;
+   border-radius: 999px;
+   font-size: 11px;
+   font-weight: 700;
+   line-height: 1.6;
+}
+
+.dbinv-dp.is-up {
+   background: color-mix(in srgb, var(--dbinv-ok) 20%, transparent);
+   color: var(--dbinv-ok);
+}
+
+.dbinv-dp.is-down {
+   background: color-mix(in srgb, var(--dbinv-crit) 20%, transparent);
+   color: var(--dbinv-crit);
+}
+
+.dbinv-kpct {
+   position: absolute;
+   top: 8px;
+   right: 8px;
+   font-size: 10px;
+   color: var(--dbinv-neutral);
+}
+
+.dbinv-kb {
+   position: absolute;
+   left: 0;
+   right: 0;
+   bottom: 0;
+   height: 3px;
+   background: var(--dbinv-track);
+}
+
+.dbinv-kb b {
+   display: block;
+   height: 100%;
+   background: var(--dbinv-accent, var(--dbinv-neutral));
+}
+
+/* 1280 px : les cartes passent en 2 x 2, la bande en deux lignes. */
+
+@media (max-width: 1400px) {
+   .dbinv-pcards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+   }
+}
+
+@media (max-width: 1150px) {
+   .dbinv-band {
+      grid-template-columns: minmax(0, 1fr);
+   }
+}
+
+/* Panneaux de graphiques (page 1)
+
+   Classes internes d'Universal Theme visees, a revoir a chaque montee de
+   version d'APEX (le modele @/standard n'offre ni titre discret ni fond doux
+   par option) :
+   - .t-Region          : le conteneur de la region (fond, coins, bordure, ombre) ;
+   - .t-Region-header   : le bandeau d'en-tete (fond, bordure basse, hauteur) ;
+   - .t-Region-title    : le titre (taille, graisse, casse, couleur) ;
+   - .t-Region-body     : le corps (marges interieures).
+   La bordure est deja retiree par l'option de modele t-Region--noBorder ; les
+   regles ci-dessous ne font que s'en assurer. */
+
+.dbinv-chart-panel.t-Region {
+   box-sizing: border-box;
+   border: 0;
+   border-radius: 10px;
+   box-shadow: none;
+   background: var(--dbinv-panel);
+}
+
+.dbinv-chart-panel .t-Region-header {
+   min-height: 0;
+   padding: 10px 12px 0;
+   border: 0;
+   background: transparent;
+}
+
+.dbinv-chart-panel .t-Region-title {
+   margin: 0;
+   font-size: 11px;
+   font-weight: 600;
+   letter-spacing: .06em;
+   text-transform: uppercase;
+   color: var(--dbinv-neutral);
+}
+
+.dbinv-chart-panel .t-Region-body {
+   padding: 0 8px 8px;
 }

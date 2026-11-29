@@ -18,6 +18,11 @@ file "css/nis2.css" (
     charSet: utf-8
 )
 
+file "css/dbinv-palette.css" (
+    mimeType: text/css
+    charSet: utf-8
+)
+
 file "css/coverage.css" (
     mimeType: text/css
     charSet: utf-8

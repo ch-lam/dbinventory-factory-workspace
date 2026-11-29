@@ -96,6 +96,44 @@ Choix du responsable, repris du dépôt `dbinventory` :
   `security { authorizationScheme }` (l'entrée Administration n'en avait pas avant #7).
 - **Jeu de démo** : après tout changement de règle, lancer `fixtures/check_baseline.sh` et
   **lire le diff**. On ne recapture (`--capture`) qu'un écart expliqué.
+- **Domaines de scoring libres** : `score_domain` (`fact_scoring`, `ref_scoring_weight`) n'a aucune contrainte ni table de référence ; un sixième domaine apparaît par simple ajout de données. Les cartes Compliance & Security de la page 1 ont cinq lignes fixes (Backup, Capacity, Licensing, Lifecycle, Security) ; tout domaine hors des cinq devient une ligne de plus, nommée, à la fin de la carte : ne pas les réduire aux cinq. Les quatre cartes de plateforme (Oracle, MS SQL, Postgres, MySQL) sont toujours affichées, même sans score ; une cinquième plateforme qui aurait des scores s'ajoute après.
+- **Échappement dans un HTML Expression** : une substitution `#COL#` est échappée selon la
+  colonne qu'elle nomme, pas selon la colonne qui porte l'expression. Une balise ouvrante
+  construite en SQL dans une colonne `hidden` ressort donc en texte (`&lt;a …`), et un `title`
+  déjà passé par `apex_escape.html_attribute` est échappé deux fois (`&amp;#x20;`). Soit le SQL
+  rend le HTML complet d'une case, chaque valeur échappée une fois par `apex_escape`, avec
+  `escapeSpecialChars: false` sur la colonne affichée ; soit il rend des valeurs brutes et le
+  modèle les filtre (`#COL!ATTR#`, `#COL!RAW#`). Jamais une balise dans une colonne cachée.
+- **Dashboard en contenu dynamique PL/SQL** : les régions `compliance` et `counters-band` de la
+  page 1 sont de type `dynamicContent` (`source { plsqlFunctionBody: ```plsql … ``` }`), la
+  fonction rend le HTML. Chaque valeur y est échappée une fois (`apex_escape.html` /
+  `html_attribute`), les URL viennent de `apex_page.get_url`, et le CSS (`css/coverage.css`) ne
+  vise que des classes `dbinv-*` et nos variables. Pour la tester sans session APEX, envelopper le
+  corps dans une fonction locale et afficher le CLOB par `dbms_output` ; `apex_page.get_url` rend
+  alors `f?p=:21::::21:P21_DOMAIN:Backup`, sans session ni somme de contrôle.
+- **Palette commune** : les variables `--dbinv-*` (statuts adoucis, gris, piste, fonds, texte,
+  accents des plateformes, `--dbinv-derog` pour DEROGATED) vivent une seule fois, sur `:root`,
+  dans `css/dbinv-palette.css`. La page 1 (avec `coverage.css`) et les pages 25/26, 35/36, 45/46
+  (avec `nis2.css`) le chargent **avant** leur CSS propre, dans `css { fileUrls: [ … ] }`. Une
+  page qui utilise la palette sans charger ce fichier perd toutes ses couleurs en silence. Pas de
+  copie des variables dans un autre fichier ; une couleur nouvelle s'ajoute là.
+- **Bande Posture NIS2** : six requêtes `*-nis2` identiques au type d'entité et à l'item près ;
+  en changer une, c'est changer les six. La région prend le modèle sans habillage
+  `@/blank-with-attributes` (aucune bordure, ombre ni marge de modèle) ; le panneau (`--dbinv-panel`,
+  coins de 10 px, marge basse de 16 px comme les autres régions) est dessiné par `.nis2-band` dans `css/nis2.css`, sans
+  classe interne d'APEX. Ni titre de bande ni ligne secondaire : une tuile = chiffre + titre du
+  domaine. Le balisage est complet dans une seule colonne
+  (`escapeSpecialChars: false`) ; le séparateur de l'info-bulle est écrit `&#183;` (jamais `chr(183)`, invalide
+  en AL32UTF8). Tester une de ces requêtes sous SQLcl : `set define '~'`, sinon `&#183;` y est
+  pris pour une substitution.
+- **Graphiques de la page 1 en panneaux doux** : les six régions de graphique portent
+  `cssClasses: dbinv-chart-panel`, les options de modèle `t-Region--noBorder` et
+  `chartLayout { height: 240 }` ; le CSS est à la fin de `css/coverage.css`. Il vise, sous notre
+  classe, quatre classes internes d'Universal Theme : `.t-Region` (fond, coins, sans bordure ni
+  ombre), `.t-Region-header` (bandeau transparent), `.t-Region-title` (petit titre en capitales
+  grises, repris de `.dbinv-kgh`) et `.t-Region-body` (marges). Le modèle `@/standard` n'offre
+  pas ce style par option. **À revoir à chaque montée de version d'APEX** : si elles changent, les
+  panneaux reviennent au style du thème sans erreur.
 - **MR empilées** : une MR dont la base vient d'être mergée se re-cible sur `main`, sinon elle
   se merge dans une branche morte. C'est arrivé à la PR #42 de `dbinventory`.
 

@@ -1,59 +1,66 @@
-/* Barre de posture NIS2 des pages 25/26, 35/36 et 45/46.
-   Declaree par chacune de ces six pages via css { fileUrls }, et nulle part
-   ailleurs : le style vit ici une seule fois, et une page qui l'utilise le dit.
+/* Bande Posture NIS2 des pages 25/26, 35/36 et 45/46 : six tuiles douces, dans
+   le style de la bande du dashboard (css/coverage.css).
+   Declaree par chacune de ces six pages via css { fileUrls }, APRES
+   css/dbinv-palette.css, qui porte les variables : aucune couleur ici.
 
-   Variables de theme, jamais de couleur en dur -- la barre doit suivre
-   vita-dark comme le reste de l'application. */
+   Une tuile (.nis2-tile) : chiffre (.nis2-value), titre du domaine
+   (.nis2-label). Le panneau (.nis2-band) reprend celui des groupes de la page 1
+   (--dbinv-panel, coins de 10px, marge basse de 16px comme les autres regions) et porte aussi la grille
+   de six colonnes. Le statut vient de la classe is-critical / is-warning /
+   is-ok / is-waived ; sans classe, la tuile est GRISE : une classe oubliee ne
+   peut pas faire passer un trou pour un vert.
 
-.nis2-bar {
-   display: flex;
-   width: 100%;
-   gap: 2px;
+   Uniquement des classes nis2-*, aucune classe interne d'APEX, aucun
+   JavaScript. */
+
+.nis2-band {
+   box-sizing: border-box;
+   margin-bottom: 16px;
+   padding: 10px 12px;
+   border-radius: 10px;
+   background: var(--dbinv-panel);
+   color: var(--dbinv-text);
+   display: grid;
+   grid-template-columns: repeat(6, minmax(0, 1fr));
+   gap: 8px;
 }
 
-/* Le neutre est le DEFAUT : un troncon qui ne recoit aucune classe de statut
-   reste gris. Une classe oubliee ne peut donc pas faire passer un trou pour
-   un vert -- l'erreur possible penche du bon cote. */
-.nis2-seg {
-   flex: 1 1 0;
+.nis2-tile {
+   box-sizing: border-box;
    min-width: 0;
-   text-align: center;
-   padding: 8px 4px;
-   border-radius: 2px;
-   background-color: var(--ut-component-highlight-background-color);
-   color: var(--ut-component-text-default-color);
+   padding: 6px 8px 6px 10px;
+   border-left: 3px solid var(--nis2-accent, var(--dbinv-neutral));
+   border-radius: 8px;
+   background: color-mix(in srgb, var(--nis2-accent, var(--dbinv-neutral)) 12%, transparent);
+   --nis2-accent: var(--dbinv-neutral);
 }
+
+.nis2-tile.is-critical { --nis2-accent: var(--dbinv-crit); }
+.nis2-tile.is-warning  { --nis2-accent: var(--dbinv-warn); }
+.nis2-tile.is-ok       { --nis2-accent: var(--dbinv-ok); }
+.nis2-tile.is-waived   { --nis2-accent: var(--dbinv-derog); }
 
 .nis2-value {
    display: block;
    font-size: 20px;
-   font-weight: 600;
-   line-height: 1.2;
+   font-weight: 700;
+   line-height: 1.15;
+   color: var(--nis2-accent);
 }
 
-/* L'ellipse est ce qui tient la grille quand la fenetre retrecit : CONTINUITY
-   se tronque, les six troncons gardent leur sixieme de largeur. */
+/* Le titre peut passer sur deux lignes : jamais tronque, le chiffre et le statut
+   restent entiers. */
 .nis2-label {
    display: block;
-   font-size: 10px;
-   text-transform: uppercase;
-   letter-spacing: 0.05em;
-   opacity: 0.85;
-   overflow: hidden;
-   text-overflow: ellipsis;
-   white-space: nowrap;
+   font-size: 12px;
+   font-weight: 600;
+   line-height: 1.25;
+   overflow-wrap: anywhere;
+   color: var(--nis2-accent);
 }
 
-.nis2-seg.is-critical { background-color: var(--ut-palette-danger);  color: var(--ut-palette-danger-contrast); }
-.nis2-seg.is-warning  { background-color: var(--ut-palette-warning); color: var(--ut-palette-warning-contrast); }
-.nis2-seg.is-ok       { background-color: var(--ut-palette-success); color: var(--ut-palette-success-contrast); }
-.nis2-seg.is-waived   { background-color: var(--ut-palette-primary); color: var(--ut-palette-primary-contrast); }
-.nis2-seg.is-none     { opacity: 0.55; }
-
-/* La bande ne porte aucun titre : la region masque le sien par
-   t-Region--removeHeader, et l'en-tete de colonne se masque ici faute d'option
-   dans le template de rapport Standard -- verifie dans le dictionnaire APEX, il
-   n'en propose aucune. La barre se suffit a elle-meme, chaque troncon portant
-   son libelle. */
+/* La region est sans habillage (modele @/blank-with-attributes) : le panneau est
+   .nis2-band. Seul l'en-tete de colonne du rapport se masque ici, faute d'option
+   dans le gabarit de rapport Standard. */
 .nis2-region thead { display: none; }
 .nis2-region td { padding: 0; border: none; }

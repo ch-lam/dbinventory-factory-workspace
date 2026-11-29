@@ -97,6 +97,13 @@ Choix du responsable, repris du dépôt `dbinventory` :
 - **Jeu de démo** : après tout changement de règle, lancer `fixtures/check_baseline.sh` et
   **lire le diff**. On ne recapture (`--capture`) qu'un écart expliqué.
 - **Domaines de scoring libres** : `score_domain` (`fact_scoring`, `ref_scoring_weight`) n'a aucune contrainte ni table de référence ; un sixième domaine apparaît par simple ajout de données. La matrice Compliance & Security de la page 1 a cinq colonnes fixes plus `Other`, qui porte tout domaine hors des cinq : ne pas la réduire aux cinq.
+- **Échappement dans un HTML Expression** : une substitution `#COL#` est échappée selon la
+  colonne qu'elle nomme, pas selon la colonne qui porte l'expression. Une balise ouvrante
+  construite en SQL dans une colonne `hidden` ressort donc en texte (`&lt;a …`), et un `title`
+  déjà passé par `apex_escape.html_attribute` est échappé deux fois (`&amp;#x20;`). Soit le SQL
+  rend le HTML complet d'une case, chaque valeur échappée une fois par `apex_escape`, avec
+  `escapeSpecialChars: false` sur la colonne affichée ; soit il rend des valeurs brutes et le
+  modèle les filtre (`#COL!ATTR#`, `#COL!RAW#`). Jamais une balise dans une colonne cachée.
 - **MR empilées** : une MR dont la base vient d'être mergée se re-cible sur `main`, sinon elle
   se merge dans une branche morte. C'est arrivé à la PR #42 de `dbinventory`.
 

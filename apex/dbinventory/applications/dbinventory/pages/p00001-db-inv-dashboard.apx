@@ -89,89 +89,49 @@ page 1 (
                            end details_apex_page_number
                       from agg
                 ), cellx as (
-                    -- Les balises ouvrante et fermante sont posees ici : une case sans
-                    -- score est un span, pas un lien, et un modele de colonne ne
-                    -- sait pas choisir. Les donnees passent par apex_escape.
+                    -- Une case = un lien complet, construit ici : une case sans score
+                    -- est un span, pas un lien, et un modele de colonne ne sait pas
+                    -- choisir. Chaque valeur est echappee UNE fois, ici (l'URL et le
+                    -- titre pour un attribut, le texte pour le contenu), et la colonne
+                    -- porte escapeSpecialChars: false pour ne pas l'echapper une 2e fois.
                     select c.*,
                            case when score_domain in ( 'BACKUP', 'CAPACITY', 'LICENSING', 'LIFECYCLE', 'SECURITY' )
                                 then score_domain else 'OTHER' end grp,
-                           '<a class="dbinv-cell '||status_color||'" href="'
-                           ||details_apex_page_number
-                           ||'" title="'||apex_escape.html_attribute( scoring_label )||'">' open_tag
+                           '<a class="dbinv-cell '||status_color
+                           ||'" href="'||apex_escape.html_attribute( details_apex_page_number )
+                           ||'" title="'||apex_escape.html_attribute( scoring_label )||'">'
+                           ||'<span class="dbinv-score">'||score_value||'%</span>'
+                           ||'<span class="dbinv-status">'||scoring_status||'</span>'
+                           open_tag,
+                           '<span class="u-VisuallyHidden">'||apex_escape.html( scoring_label )||'</span></a>' close_tag
                       from cell c
                 ), pivot as (
                     select platform,
                            max(snapshot_date) snapshot_date,
-                       max(case when grp = 'BACKUP' then score_text end) backup,
-                       max(case when grp = 'BACKUP' then open_tag end) backup_open,
-                       max(case when grp = 'BACKUP' then tag end) backup_tag,
-                       max(case when grp = 'BACKUP' then status end) backup_status,
-                       max(case when grp = 'BACKUP' then label end) backup_label,
-                       max(case when grp = 'CAPACITY' then score_text end) capacity,
-                       max(case when grp = 'CAPACITY' then open_tag end) capacity_open,
-                       max(case when grp = 'CAPACITY' then tag end) capacity_tag,
-                       max(case when grp = 'CAPACITY' then status end) capacity_status,
-                       max(case when grp = 'CAPACITY' then label end) capacity_label,
-                       max(case when grp = 'LICENSING' then score_text end) licensing,
-                       max(case when grp = 'LICENSING' then open_tag end) licensing_open,
-                       max(case when grp = 'LICENSING' then tag end) licensing_tag,
-                       max(case when grp = 'LICENSING' then status end) licensing_status,
-                       max(case when grp = 'LICENSING' then label end) licensing_label,
-                       max(case when grp = 'LIFECYCLE' then score_text end) lifecycle,
-                       max(case when grp = 'LIFECYCLE' then open_tag end) lifecycle_open,
-                       max(case when grp = 'LIFECYCLE' then tag end) lifecycle_tag,
-                       max(case when grp = 'LIFECYCLE' then status end) lifecycle_status,
-                       max(case when grp = 'LIFECYCLE' then label end) lifecycle_label,
-                       max(case when grp = 'SECURITY' then score_text end) security,
-                       max(case when grp = 'SECURITY' then open_tag end) security_open,
-                       max(case when grp = 'SECURITY' then tag end) security_tag,
-                       max(case when grp = 'SECURITY' then status end) security_status,
-                       max(case when grp = 'SECURITY' then label end) security_label,
+                           max(case when grp = 'BACKUP' then open_tag||close_tag end) backup,
+                           max(case when grp = 'CAPACITY' then open_tag||close_tag end) capacity,
+                           max(case when grp = 'LICENSING' then open_tag||close_tag end) licensing,
+                           max(case when grp = 'LIFECYCLE' then open_tag||close_tag end) lifecycle,
+                           max(case when grp = 'SECURITY' then open_tag||close_tag end) security,
                            -- Un domaine hors des cinq (ref_scoring_weight n'a pas de
                            -- contrainte sur score_domain) reste visible : sa case,
                            -- nommee, va dans la colonne Other.
                            listagg( case when grp = 'OTHER'
-                                         then open_tag||'<span class="dbinv-score">'||score_value||'%</span>'
-                                              ||'<span class="dbinv-status">'||scoring_status||'</span>'
+                                         then open_tag
                                               ||'<span class="dbinv-domain">'||apex_escape.html( initcap(score_domain) )||'</span>'
-                                              ||'<span class="u-VisuallyHidden">'||apex_escape.html( scoring_label )||'</span></a>'
+                                              ||close_tag
                                     end, '' )
                               within group ( order by score_domain ) other
-                      from ( select x.*,
-                                    to_char(score_value)||'%' score_text,
-                                    'a' tag,
-                                    scoring_status status,
-                                    apex_escape.html( scoring_label ) label
-                               from cellx x ) y
+                      from cellx
                      group by platform
                 )
                 select initcap(p.platform) platform,
                        to_char(p.snapshot_date, 'DD/MM/YYYY') last_scoring_date,
-                       nvl(p.backup, '—') backup,
-                       nvl(p.backup_open, '<span class="dbinv-cell is-empty">') backup_open,
-                       nvl(p.backup_tag, 'span') backup_tag,
-                       p.backup_status,
-                       p.backup_label,
-                       nvl(p.capacity, '—') capacity,
-                       nvl(p.capacity_open, '<span class="dbinv-cell is-empty">') capacity_open,
-                       nvl(p.capacity_tag, 'span') capacity_tag,
-                       p.capacity_status,
-                       p.capacity_label,
-                       nvl(p.licensing, '—') licensing,
-                       nvl(p.licensing_open, '<span class="dbinv-cell is-empty">') licensing_open,
-                       nvl(p.licensing_tag, 'span') licensing_tag,
-                       p.licensing_status,
-                       p.licensing_label,
-                       nvl(p.lifecycle, '—') lifecycle,
-                       nvl(p.lifecycle_open, '<span class="dbinv-cell is-empty">') lifecycle_open,
-                       nvl(p.lifecycle_tag, 'span') lifecycle_tag,
-                       p.lifecycle_status,
-                       p.lifecycle_label,
-                       nvl(p.security, '—') security,
-                       nvl(p.security_open, '<span class="dbinv-cell is-empty">') security_open,
-                       nvl(p.security_tag, 'span') security_tag,
-                       p.security_status,
-                       p.security_label,
+                       nvl(p.backup, '<span class="dbinv-cell is-empty">—</span>') backup,
+                       nvl(p.capacity, '<span class="dbinv-cell is-empty">—</span>') capacity,
+                       nvl(p.licensing, '<span class="dbinv-cell is-empty">—</span>') licensing,
+                       nvl(p.lifecycle, '<span class="dbinv-cell is-empty">—</span>') lifecycle,
+                       nvl(p.security, '<span class="dbinv-cell is-empty">—</span>') security,
                        nvl(p.other, '<span class="dbinv-cell is-empty">—</span>') other
                   from pivot p
                  order by p.platform
@@ -191,10 +151,13 @@ page 1 (
             cssClasses: dbinv-score-matrix
         }
         comments {
-            comments: Platform x domain matrix replacing the 13 cards. One row per platform that has scores (a MySQL row appears by itself), one column per domain (Backup, Capacity, Licensing, Lifecycle, Security), plus Other and the date of the last scoring. Each cell keeps the old card rules: score, status and background class (>= 90 OK u-color-4, >= 70 Warning u-color-7, else Critical u-color-9), tooltip sentence with platform and date, and the same detail URL CASE (pages 21/31/41/22/50, DOMAIN and COMPLIANCE facets at 100%). A platform x domain without score is an inert span. score_domain is free text in fact_scoring and ref_scoring_weight (no constraint), so a domain outside the five stays visible in the Other column, named, instead of vanishing. The open and close tags are built in SQL (a link or a span, which a column template cannot choose); the content is the column HTML Expression. CSS: css/coverage.css, section Compliance & Security matrix. No JavaScript.
+            comments: Platform x domain matrix replacing the 13 cards. One row per platform that has scores (a MySQL row appears by itself), one column per domain (Backup, Capacity, Licensing, Lifecycle, Security), plus Other and the date of the last scoring. Each cell keeps the old card rules: score, status and background class (>= 90 OK u-color-4, >= 70 Warning u-color-7, else Critical u-color-9), tooltip sentence with platform and date, and the same detail URL CASE (pages 21/31/41/22/50, DOMAIN and COMPLIANCE facets at 100%). A platform x domain without score is an inert span. score_domain is free text in fact_scoring and ref_scoring_weight (no constraint), so a domain outside the five stays visible in the Other column, named, instead of vanishing. Each cell is built in SQL (a link or a span, which a column template cannot choose), every value escaped once with apex_escape, and its column has escapeSpecialChars false so APEX does not escape it again. All rows shown (no pagination), sorting off. CSS: css/coverage.css, section Compliance & Security matrix. No JavaScript.
         }
         reportLayout {
-            numberOfRows: 1
+            numberOfRows: 50
+        }
+        pagination {
+            type: rowRangesXToYOfZNoPagination
         }
         componentAppearance {
             template: @/standard
@@ -215,10 +178,28 @@ page 1 (
             layout {
                 sequence: 10
             }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column LAST_SCORING_DATE (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            type: plainText
+            heading {
+                heading: Last scoring
+            }
+            layout {
+                sequence: 80
+            }
+            sorting {
+                sortable: false
+            }
         )
 
         column BACKUP (
-            reportColumnQueryId: 2
+            reportColumnQueryId: 3
             derivedColumn: N
             type: plainText
             heading {
@@ -230,52 +211,13 @@ page 1 (
             security {
                 escapeSpecialChars: false
             }
-            columnFormatting {
-                htmlExpression:
-                    ```html
-                    #BACKUP_OPEN#<span class="dbinv-score">#BACKUP#</span><span class="dbinv-status">#BACKUP_STATUS#</span><span class="u-VisuallyHidden">#BACKUP_LABEL#</span></#BACKUP_TAG#>
-                    ```
-            }
-        )
-
-        column BACKUP_OPEN (
-            reportColumnQueryId: 3
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 130
-            }
-        )
-
-        column BACKUP_TAG (
-            reportColumnQueryId: 4
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 130
-            }
-        )
-
-        column BACKUP_STATUS (
-            reportColumnQueryId: 5
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 130
-            }
-        )
-
-        column BACKUP_LABEL (
-            reportColumnQueryId: 6
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 130
+            sorting {
+                sortable: false
             }
         )
 
         column CAPACITY (
-            reportColumnQueryId: 7
+            reportColumnQueryId: 4
             derivedColumn: N
             type: plainText
             heading {
@@ -287,52 +229,13 @@ page 1 (
             security {
                 escapeSpecialChars: false
             }
-            columnFormatting {
-                htmlExpression:
-                    ```html
-                    #CAPACITY_OPEN#<span class="dbinv-score">#CAPACITY#</span><span class="dbinv-status">#CAPACITY_STATUS#</span><span class="u-VisuallyHidden">#CAPACITY_LABEL#</span></#CAPACITY_TAG#>
-                    ```
-            }
-        )
-
-        column CAPACITY_OPEN (
-            reportColumnQueryId: 8
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 140
-            }
-        )
-
-        column CAPACITY_TAG (
-            reportColumnQueryId: 9
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 140
-            }
-        )
-
-        column CAPACITY_STATUS (
-            reportColumnQueryId: 10
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 140
-            }
-        )
-
-        column CAPACITY_LABEL (
-            reportColumnQueryId: 11
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 140
+            sorting {
+                sortable: false
             }
         )
 
         column LICENSING (
-            reportColumnQueryId: 12
+            reportColumnQueryId: 5
             derivedColumn: N
             type: plainText
             heading {
@@ -344,52 +247,13 @@ page 1 (
             security {
                 escapeSpecialChars: false
             }
-            columnFormatting {
-                htmlExpression:
-                    ```html
-                    #LICENSING_OPEN#<span class="dbinv-score">#LICENSING#</span><span class="dbinv-status">#LICENSING_STATUS#</span><span class="u-VisuallyHidden">#LICENSING_LABEL#</span></#LICENSING_TAG#>
-                    ```
-            }
-        )
-
-        column LICENSING_OPEN (
-            reportColumnQueryId: 13
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 150
-            }
-        )
-
-        column LICENSING_TAG (
-            reportColumnQueryId: 14
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 150
-            }
-        )
-
-        column LICENSING_STATUS (
-            reportColumnQueryId: 15
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 150
-            }
-        )
-
-        column LICENSING_LABEL (
-            reportColumnQueryId: 16
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 150
+            sorting {
+                sortable: false
             }
         )
 
         column LIFECYCLE (
-            reportColumnQueryId: 17
+            reportColumnQueryId: 6
             derivedColumn: N
             type: plainText
             heading {
@@ -401,52 +265,13 @@ page 1 (
             security {
                 escapeSpecialChars: false
             }
-            columnFormatting {
-                htmlExpression:
-                    ```html
-                    #LIFECYCLE_OPEN#<span class="dbinv-score">#LIFECYCLE#</span><span class="dbinv-status">#LIFECYCLE_STATUS#</span><span class="u-VisuallyHidden">#LIFECYCLE_LABEL#</span></#LIFECYCLE_TAG#>
-                    ```
-            }
-        )
-
-        column LIFECYCLE_OPEN (
-            reportColumnQueryId: 18
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 160
-            }
-        )
-
-        column LIFECYCLE_TAG (
-            reportColumnQueryId: 19
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 160
-            }
-        )
-
-        column LIFECYCLE_STATUS (
-            reportColumnQueryId: 20
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 160
-            }
-        )
-
-        column LIFECYCLE_LABEL (
-            reportColumnQueryId: 21
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 160
+            sorting {
+                sortable: false
             }
         )
 
         column SECURITY (
-            reportColumnQueryId: 22
+            reportColumnQueryId: 7
             derivedColumn: N
             type: plainText
             heading {
@@ -458,52 +283,13 @@ page 1 (
             security {
                 escapeSpecialChars: false
             }
-            columnFormatting {
-                htmlExpression:
-                    ```html
-                    #SECURITY_OPEN#<span class="dbinv-score">#SECURITY#</span><span class="dbinv-status">#SECURITY_STATUS#</span><span class="u-VisuallyHidden">#SECURITY_LABEL#</span></#SECURITY_TAG#>
-                    ```
-            }
-        )
-
-        column SECURITY_OPEN (
-            reportColumnQueryId: 23
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 170
-            }
-        )
-
-        column SECURITY_TAG (
-            reportColumnQueryId: 24
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 170
-            }
-        )
-
-        column SECURITY_STATUS (
-            reportColumnQueryId: 25
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 170
-            }
-        )
-
-        column SECURITY_LABEL (
-            reportColumnQueryId: 26
-            derivedColumn: N
-            type: hidden
-            layout {
-                sequence: 170
+            sorting {
+                sortable: false
             }
         )
 
         column OTHER (
-            reportColumnQueryId: 27
+            reportColumnQueryId: 8
             derivedColumn: N
             type: plainText
             heading {
@@ -515,17 +301,8 @@ page 1 (
             security {
                 escapeSpecialChars: false
             }
-        )
-
-        column LAST_SCORING_DATE (
-            reportColumnQueryId: 28
-            derivedColumn: N
-            type: plainText
-            heading {
-                heading: Last scoring
-            }
-            layout {
-                sequence: 80
+            sorting {
+                sortable: false
             }
         )
     )

@@ -111,6 +111,10 @@
 .dbinv-score-matrix th,
 .dbinv-score-matrix td {
    padding: 0;
+   min-width: 0;
+   overflow: hidden;
+   white-space: nowrap;
+   text-overflow: ellipsis;
    text-align: center;
    vertical-align: middle;
 }
@@ -118,6 +122,11 @@
 .dbinv-score-matrix th {
    font-weight: 600;
    padding-bottom: 2px;
+}
+
+/* Le modele standard garde ses marges et un min-width : la matrice les remet a zero. */
+.dbinv-score-matrix {
+   overflow-x: hidden;
 }
 
 .dbinv-score-matrix td:first-child,
@@ -138,12 +147,20 @@
    align-items: center;
    justify-content: center;
    box-sizing: border-box;
-   height: 44px;
-   padding: 0 .25rem;
+   min-height: 40px;
+   max-width: 100%;
+   padding: .1rem .25rem;
    border-radius: 4px;
    line-height: 1.15;
    overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
    text-decoration: none;
+}
+
+/* Plusieurs cases dans la colonne Other : empilees, sans se toucher. */
+.dbinv-score-matrix .dbinv-cell + .dbinv-cell {
+   margin-top: 4px;
 }
 
 .dbinv-score-matrix a.dbinv-cell.u-color-4 {

@@ -44,3 +44,10 @@ __pycache__/
 # Exports de bin/export_ref_data.sh : noms, adresses et documents saisis.
 # Ne jamais versionner, quel que soit l'endroit où ils sont posés.
 dbinventory_applications_*.json
+
+# Trace des déploiements DEMO, déposée à la racine du clone par le merger (skill
+# apex-deploy-demo) : le fichier de déploiement passé à `apex import -deployment` et
+# le journal de l'import, deployments/demo/<slug>.json et .log. C'est de la trace de
+# run, régénérée à chaque déploiement, pas de la source. Règle ancrée à la racine :
+# apex/dbinventory/applications/dbinventory/deployments/default.json, lui, est versionné.
+/deployments/

@@ -359,6 +359,9 @@ page 70 (
             }
             warnOnUnsavedChanges: doNotCheck
         }
+        security {
+            authorizationScheme: @can-request-derogation
+        }
     )
 
     button rescore (
@@ -377,6 +380,9 @@ page 70 (
         behavior {
             action: submitPage
             warnOnUnsavedChanges: doNotCheck
+        }
+        security {
+            authorizationScheme: @can-rescore
         }
         serverSideCondition {
             type: noRowsReturned
@@ -415,6 +421,9 @@ page 70 (
             message: Demo database - recomputing creates a scoring snapshot dated today, next to the dataset's own. Your derogations will apply, but T_003 and the reference baseline will fail until the demo dataset is reloaded (fixtures/load_fixtures.sh). Continue?
             style: warning
         }
+        security {
+            authorizationScheme: @can-rescore
+        }
         serverSideCondition {
             type: rowsReturned
             sqlQuery:
@@ -446,6 +455,9 @@ page 70 (
         }
         execution {
             sequence: 10
+        }
+        security {
+            authorizationScheme: @can-rescore
         }
         serverSideCondition {
             type: requestIsContainedInValue

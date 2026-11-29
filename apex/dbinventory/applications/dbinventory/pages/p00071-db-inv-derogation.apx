@@ -279,7 +279,7 @@ page 71 (
     )
 
     pageItem P71_APPROVER (
-        type: textField
+        type: displayOnly
         label {
             label: Approver
             alignment: right
@@ -295,7 +295,10 @@ page 71 (
             templateOptions: #DEFAULT#
         }
         help {
-            helpText: Who signs the derogation off, typically the SSI or operations manager. It cannot be the person who requested it.
+            helpText: Who signs the derogation off: the signed-in user who approves it, with the RSSI or DPO role. It cannot be the person who requested it.
+        }
+        comments {
+            comments: Display only, since #9. The approver used to be typed here and passed to pkg_dbinv_exception.approve, which only refused a name equal to the requester's: typing another name was enough to approve one's own derogation. approve now records the session user and reads nothing from the page.
         }
     )
 
@@ -338,7 +341,7 @@ page 71 (
         }
         readOnly {
             type: expression
-            plsqlExpression: :P71_STATUS <> 'DRAFT'
+            plsqlExpression: :P71_STATUS <> 'DRAFT' or not apex_authorization.is_authorized('Can Request Derogation')
         }
     )
 
@@ -363,7 +366,7 @@ page 71 (
         }
         readOnly {
             type: expression
-            plsqlExpression: :P71_STATUS <> 'DRAFT'
+            plsqlExpression: :P71_STATUS <> 'DRAFT' or not apex_authorization.is_authorized('Can Request Derogation')
         }
     )
 
@@ -388,6 +391,9 @@ page 71 (
             template: @/optional-floating
             templateOptions: #DEFAULT#
         }
+        security {
+            authorizationScheme: @can-follow-derogation
+        }
     )
 
     pageItem P71_END_DATE (
@@ -411,7 +417,7 @@ page 71 (
         }
         readOnly {
             type: expression
-            plsqlExpression: :P71_STATUS <> 'DRAFT'
+            plsqlExpression: :P71_STATUS <> 'DRAFT' or not apex_authorization.is_authorized('Can Request Derogation')
         }
     )
 
@@ -447,6 +453,10 @@ page 71 (
         }
         help {
             helpText: The derogation cascades downwards: granted on a host it covers its instances, their databases and their storage units.
+        }
+        readOnly {
+            type: expression
+            plsqlExpression: not apex_authorization.is_authorized('Can Request Derogation')
         }
     )
 
@@ -492,7 +502,7 @@ page 71 (
         }
         readOnly {
             type: expression
-            plsqlExpression: :P71_STATUS <> 'DRAFT'
+            plsqlExpression: :P71_STATUS <> 'DRAFT' or not apex_authorization.is_authorized('Can Request Derogation')
         }
     )
 
@@ -517,7 +527,7 @@ page 71 (
         }
         readOnly {
             type: expression
-            plsqlExpression: :P71_STATUS <> 'DRAFT'
+            plsqlExpression: :P71_STATUS <> 'DRAFT' or not apex_authorization.is_authorized('Can Request Derogation')
         }
     )
 
@@ -539,6 +549,13 @@ page 71 (
         }
         help {
             helpText: Attached to the transition in the audit trail: why it is submitted, approved, rejected, revoked or maintained.
+        }
+        readOnly {
+            type: expression
+            plsqlExpression: not apex_authorization.is_authorized('Can Follow Derogation')
+        }
+        comments {
+            comments: Read only without Can Follow Derogation (DBA, RSSI, DPO): those three roles are the only ones with an action that records a note.
         }
     )
 
@@ -563,7 +580,7 @@ page 71 (
         }
         readOnly {
             type: expression
-            plsqlExpression: :P71_STATUS <> 'DRAFT'
+            plsqlExpression: :P71_STATUS <> 'DRAFT' or not apex_authorization.is_authorized('Can Request Derogation')
         }
     )
 
@@ -588,7 +605,7 @@ page 71 (
         }
         readOnly {
             type: expression
-            plsqlExpression: :P71_STATUS <> 'DRAFT'
+            plsqlExpression: :P71_STATUS <> 'DRAFT' or not apex_authorization.is_authorized('Can Request Derogation')
         }
     )
 
@@ -652,6 +669,10 @@ page 71 (
         appearance {
             template: @/optional-floating
             templateOptions: #DEFAULT#
+        }
+        readOnly {
+            type: expression
+            plsqlExpression: not apex_authorization.is_authorized('Can Request Derogation')
         }
         serverSideCondition {
             type: expression
@@ -718,6 +739,9 @@ page 71 (
         appearance {
             template: @/optional-floating
         }
+        security {
+            authorizationScheme: @can-follow-derogation
+        }
         help {
             helpText: Licence, vendor manual, signed approval. Each file is fingerprinted with SHA-256 when attached, so it can later be proven to be the one that was filed.
         }
@@ -741,6 +765,9 @@ page 71 (
         behavior {
             warnOnUnsavedChanges: doNotCheck
         }
+        security {
+            authorizationScheme: @can-decide-derogation
+        }
         serverSideCondition {
             type: expression
             plsqlExpression: :P71_STATUS = 'SUBMITTED'
@@ -761,6 +788,9 @@ page 71 (
         }
         behavior {
             warnOnUnsavedChanges: doNotCheck
+        }
+        security {
+            authorizationScheme: @can-follow-derogation
         }
         serverSideCondition {
             type: expression
@@ -800,6 +830,9 @@ page 71 (
         behavior {
             warnOnUnsavedChanges: doNotCheck
         }
+        security {
+            authorizationScheme: @can-follow-derogation
+        }
         serverSideCondition {
             type: expression
             plsqlExpression: :P71_STATUS = 'APPROVED'
@@ -820,6 +853,9 @@ page 71 (
         }
         behavior {
             warnOnUnsavedChanges: doNotCheck
+        }
+        security {
+            authorizationScheme: @can-request-derogation
         }
         serverSideCondition {
             type: expression
@@ -845,6 +881,9 @@ page 71 (
         behavior {
             warnOnUnsavedChanges: doNotCheck
         }
+        security {
+            authorizationScheme: @can-decide-derogation
+        }
         serverSideCondition {
             type: expression
             plsqlExpression: :P71_STATUS = 'SUBMITTED'
@@ -865,6 +904,9 @@ page 71 (
         }
         behavior {
             warnOnUnsavedChanges: doNotCheck
+        }
+        security {
+            authorizationScheme: @can-decide-derogation
         }
         serverSideCondition {
             type: expression
@@ -888,6 +930,9 @@ page 71 (
         behavior {
             warnOnUnsavedChanges: doNotCheck
         }
+        security {
+            authorizationScheme: @can-request-derogation
+        }
         serverSideCondition {
             type: expression
             plsqlExpression: :P71_STATUS = 'DRAFT'
@@ -908,6 +953,9 @@ page 71 (
         }
         behavior {
             warnOnUnsavedChanges: doNotCheck
+        }
+        security {
+            authorizationScheme: @can-request-derogation
         }
         serverSideCondition {
             type: expression
@@ -942,9 +990,10 @@ page 71 (
         source {
             plsqlCode:
                 ```plsql
+                -- The approver is the signed-in user, read by the package itself:
+                -- nothing typed on the page can stand in for it.
                 pkg_dbinv_exception.approve(
                    p_exception_id => :P71_EXCEPTION_ID,
-                   p_approver     => nvl(:P71_APPROVER, :APP_USER),
                    p_note         => :P71_NOTE );
                 ```
         }
@@ -953,6 +1002,9 @@ page 71 (
         }
         advanced {
             executionMappingIdentifier: 4581098197192499
+        }
+        security {
+            authorizationScheme: @can-decide-derogation
         }
         serverSideCondition {
             whenButtonPressed: @approve
@@ -991,6 +1043,9 @@ page 71 (
         advanced {
             executionMappingIdentifier: 4580875413192499
         }
+        security {
+            authorizationScheme: @can-follow-derogation
+        }
         serverSideCondition {
             whenButtonPressed: @attach
         }
@@ -1024,11 +1079,11 @@ page 71 (
                    select e.status, e.rule_code, e.entity_type, e.entity_id, e.item_key,
                           e.observed_value, e.deviation_date, e.start_date, e.end_date,
                           e.review_due_date, e.justification, e.document_ref, e.created_by,
-                          v.rule_title, v.scope_name
+                          e.approved_by, v.rule_title, v.scope_name
                      into :P71_STATUS, :P71_RULE_CODE, :P71_ENTITY_TYPE, :P71_ENTITY_ID, :P71_ITEM_KEY,
                           :P71_OBSERVED_VALUE, :P71_DEVIATION_DATE, :P71_START_DATE, :P71_END_DATE,
                           :P71_REVIEW_DUE_DATE, :P71_JUSTIFICATION, :P71_DOCUMENT_REF, :P71_CREATED_BY,
-                          :P71_RULE_TITLE, :P71_SCOPE_NAME
+                          :P71_APPROVER, :P71_RULE_TITLE, :P71_SCOPE_NAME
                      from ref_exception e
                      join v_exception_review v on v.exception_id = e.exception_id
                     where e.exception_id = :P71_EXCEPTION_ID;
@@ -1036,6 +1091,12 @@ page 71 (
                    -- day as a string, the time is already gone.
                    select to_char( start_date, 'DD/MM/YYYY HH24:MI:SS' ) into :P71_IN_FORCE_FROM
                      from ref_exception where exception_id = :P71_EXCEPTION_ID;
+                   -- Awaiting a decision: the approver shown is the one approve
+                   -- would record, the signed-in user, when that user may decide.
+                   if :P71_STATUS = 'SUBMITTED'
+                      and apex_authorization.is_authorized('Can Decide Derogation') then
+                      :P71_APPROVER := :APP_USER;
+                   end if;
                 else
                    -- New derogation, opened from a finding: the scope is read from
                    -- the finding itself, so the technical keys are never typed by
@@ -1090,6 +1151,9 @@ page 71 (
         advanced {
             executionMappingIdentifier: 4581399724192499
         }
+        security {
+            authorizationScheme: @can-follow-derogation
+        }
         serverSideCondition {
             whenButtonPressed: @record-review
         }
@@ -1107,6 +1171,9 @@ page 71 (
         advanced {
             executionMappingIdentifier: 4581107412192499
         }
+        security {
+            authorizationScheme: @can-decide-derogation
+        }
         serverSideCondition {
             whenButtonPressed: @reject
         }
@@ -1123,6 +1190,9 @@ page 71 (
         }
         advanced {
             executionMappingIdentifier: 4581207445192499
+        }
+        security {
+            authorizationScheme: @can-decide-derogation
         }
         serverSideCondition {
             whenButtonPressed: @revoke
@@ -1167,6 +1237,9 @@ page 71 (
         advanced {
             executionMappingIdentifier: 4580756145192499
         }
+        security {
+            authorizationScheme: @can-request-derogation
+        }
         serverSideCondition {
             whenButtonPressed: @save
         }
@@ -1184,6 +1257,9 @@ page 71 (
         advanced {
             executionMappingIdentifier: 4580937024192499
         }
+        security {
+            authorizationScheme: @can-request-derogation
+        }
         serverSideCondition {
             whenButtonPressed: @submit-for-approval
         }
@@ -1197,6 +1273,9 @@ page 71 (
         }
         execution {
             sequence: 80
+        }
+        security {
+            authorizationScheme: @can-request-derogation
         }
         serverSideCondition {
             whenButtonPressed: @renew

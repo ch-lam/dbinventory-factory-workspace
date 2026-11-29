@@ -71,7 +71,12 @@ page 41 (
                        -- lit tous les constats, la facette (Non compliant par
                        -- defaut) fait le tri. Une carte du dashboard a 100 %
                        -- arrive avec les deux valeurs, donc tous les controles.
-                       case f.is_compliant when 1 then 'Compliant' else 'Non compliant' end compliance
+                       case f.is_compliant when 1 then 'Compliant' else 'Non compliant' end compliance,
+                       -- Le libelle Grant en texte simple, pour les roles qui ne
+                       -- demandent pas de derogation (#9) : meme condition que
+                       -- grant_label, qui reste le texte du lien RULE_CODE.
+                       case when f.is_compliant = 0 and f.exception_id is null and f.is_norm_exception = 0 and p.pend_id is null
+                            then 'Grant' end grant_text
                   from fact_control_finding f
                   join ref_control_rule r
                     on r.rule_code = f.rule_code
@@ -329,6 +334,27 @@ page 41 (
             }
         )
 
+        column GRANT_TEXT (
+            reportColumnQueryId: 20
+            derivedColumn: N
+            heading {
+                heading: Derogation
+            }
+            layout {
+                sequence: 201
+            }
+            sorting {
+                sortable: false
+            }
+            serverSideCondition {
+                type: expression
+                plsqlExpression: not apex_authorization.is_authorized('Can Request Derogation')
+            }
+            comments {
+                comments: The Derogation column as plain text, for the roles that cannot request a derogation (#9). RULE_CODE carries the link to page 71 and is rendered for Can Request Derogation only; exactly one of the two shows.
+            }
+        )
+
         column RULE_CODE (
             reportColumnQueryId: 12
             derivedColumn: N
@@ -351,6 +377,9 @@ page 41 (
             }
             sorting {
                 sortable: false
+            }
+            security {
+                authorizationScheme: @can-request-derogation
             }
             comments {
                 comments: Opens the derogation dialog already scoped to this finding, so the rule code and the entity are never typed by hand.

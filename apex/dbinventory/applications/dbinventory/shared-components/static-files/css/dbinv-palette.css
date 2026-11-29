@@ -1,0 +1,30 @@
+/* Palette commune de l'application, definie UNE SEULE fois.
+   Chargee par la page 1 (avec coverage.css) et par les six pages de detail
+   25/26, 35/36, 45/46 (avec nis2.css), via css { fileUrls }, AVANT le CSS propre
+   de la page : les variables sont sur :root, donc visibles de tout le document.
+   Les fichiers coverage.css et nis2.css n'en gardent aucune copie.
+
+   Palette adoucie, sombre comme vita-dark ; elle ne suit pas les variables du
+   theme. Ne pas y mettre de regle de mise en page : variables seulement. */
+
+:root {
+   /* Statuts */
+   --dbinv-ok: #4cc38a;
+   --dbinv-warn: #e3b341;
+   --dbinv-crit: #e5676b;
+   --dbinv-info: #5aa9e6;
+   --dbinv-derog: #7d9be0;     /* DEROGATED : bleu adouci, distinct de info */
+   --dbinv-neutral: #8b9096;   /* gris : la valeur par defaut d'un statut inconnu */
+
+   /* Fonds, piste, texte */
+   --dbinv-track: #2e3034;
+   --dbinv-panel: #232427;
+   --dbinv-card: #1b1c1f;
+   --dbinv-text: #e6e8ea;
+
+   /* Accents des plateformes */
+   --dbinv-c-oracle: #5aa9e6;
+   --dbinv-c-mssql: #4fc1d4;
+   --dbinv-c-postgres: #55c7b6;
+   --dbinv-c-mysql: #7fb98f;
+}

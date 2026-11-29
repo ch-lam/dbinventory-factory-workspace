@@ -112,7 +112,7 @@ page 36 (
         title: NIS2 Posture
         type: classicReport
         comments {
-            comments: Read-only synthesis band, at the grain of this database and its storage units only - the same perimeter as the Compliance Findings report at the bottom of this page. An instance-grain finding is deliberately NOT repeated here: one setting left wrong on the instance would otherwise redden every database it carries, once per database for a single fix. Rendering: one band of six soft tiles (the dashboard style), titled "NIS2 posture - Art. 21(2)", in domain order. Each tile shows the figure in the status colour (open gaps; derogated count for DEROGATED; -- when NOT_ASSESSED), the domain title (in the status colour, grey when no status), and a grey line saying what the figure counts (open gaps / derogated / not assessed) plus the article reference; tooltip: CODE &#183; title - summary (escaped once, piece by piece). Status colours: CRITICAL red, WARNING yellow, OK green, DEROGATED soft blue, anything else grey (the default class). The tiles are not links. The CSS lives in css/nis2.css, declared by this page, on top of the shared palette css/dbinv-palette.css; no JavaScript.
+            comments: Read-only synthesis band, at the grain of this database and its storage units only - the same perimeter as the Compliance Findings report at the bottom of this page. An instance-grain finding is deliberately NOT repeated here: one setting left wrong on the instance would otherwise redden every database it carries, once per database for a single fix. Rendering: one band of six soft tiles in one panel drawn by our nis2-* classes (same panel as the dashboard groups: --dbinv-panel, 10px corners, inner padding, no outer border), no title and no secondary line, in domain order. The region uses the unadorned template @/blank-with-attributes, so no template border or shadow frames the band. Each tile shows the figure in the status colour (open gaps; derogated count for DEROGATED; -- when NOT_ASSESSED), the domain title (in the status colour, grey when no status); tooltip: CODE &#183; title - summary (escaped once, piece by piece). Status colours: CRITICAL red, WARNING yellow, OK green, DEROGATED soft blue, anything else grey (the default class). The tiles are not links. The CSS lives in css/nis2.css, declared by this page, on top of the shared palette css/dbinv-palette.css; no JavaScript.
         }
         source {
             location: localDatabase
@@ -126,19 +126,16 @@ page 36 (
                 -- colonne cachee : le HTML complet sort d'une seule colonne.
                 --
                 -- apex_escape.html sur chaque donnee, une seule fois : le balisage est a
-                -- nous, les donnees ne le sont pas. title, description et article_ref de
+                -- nous, les donnees ne le sont pas. title, description et summary de
                 -- ref_nis2_domain sont saisissables, et un & y suffirait a casser la bande.
-                select '<div class="nis2-band"><div class="nis2-h">NIS2 posture &#183; Art. 21(2)</div>'
-                       || '<div class="nis2-tiles">' ||
+                select '<div class="nis2-band">' ||
                        listagg( '<div class="nis2-tile ' || cls
                                 || '" title="' || tip || '">'
                                 || '<span class="nis2-value">' || apex_escape.html( badge ) || '</span>'
                                 || '<span class="nis2-label">' || apex_escape.html( lbl ) || '</span>'
-                                || '<span class="nis2-sub">' || apex_escape.html( sub_label )
-                                || ' &#183; ' || apex_escape.html( article ) || '</span>'
                                 || '</div>', '' )
                           within group ( order by display_order )
-                       || '</div></div>' bar
+                       || '</div>' bar
                   from ( select p.display_order,
                                 p.title lbl,
                                 case p.status
@@ -146,12 +143,6 @@ page 36 (
                                    when 'DEROGATED'    then to_char( p.derogated )
                                    else to_char( p.open_gaps )
                                 end badge,
-                                case p.status
-                                   when 'NOT_ASSESSED' then 'not assessed'
-                                   when 'DEROGATED'    then 'derogated'
-                                   else 'open gaps'
-                                end sub_label,
-                                p.article_ref article,
                                 -- le neutre est le defaut : une classe oubliee laisse une
                                 -- tuile grise, elle ne peut pas faire passer un trou
                                 -- pour un vert
@@ -177,12 +168,8 @@ page 36 (
             slot: body
         }
         appearance {
-            template: @/standard
-            templateOptions: [
-                #DEFAULT#
-                t-Region--removeHeader js-removeLandmark
-                t-Region--noPadding
-            ]
+            template: @/blank-with-attributes
+            templateOptions: #DEFAULT#
             cssClasses: nis2-region
         }
         reportLayout {

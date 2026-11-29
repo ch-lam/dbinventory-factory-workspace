@@ -49,6 +49,39 @@ repository works.
 - Après chaque import, lancer `apex/dbinventory/bin/post_import.sh` : `apex validate` ne
   prouve pas que l'import a gardé le bloc `storage` des items de téléversement.
 
+## Conventions du projet
+
+Choix du responsable, repris du dépôt `dbinventory` :
+- **Un inventaire, pas une supervision.** dbInventory suit la qualité et la conformité :
+  sécurité, configuration, cycle de vie, capacité. Le temps réel et les alertes restent à
+  Zabbix. Pas de contrôle de type « alerte ».
+- **Ce que la norme CHL accepte se trace en conforme.** Un cas « accepté » donne une ligne
+  `is_compliant = 1` qui nomme l'objet et dit pourquoi, jamais un filtre dans le `WHERE` : la
+  ligne prouve que le point a été regardé. « Ne pas contrôler » est un filtre de périmètre. Dans
+  le doute, demander lequel des deux.
+- **Nommage du modèle** (`dim_`, `fact_`, `ref_`, `ext_`) :
+  - PK : `<entité>_id`, contrainte `<entité>_pk` ;
+  - UK : `<entité>_uk`, sur les vraies colonnes naturelles ;
+  - FK : `<enfant>_<parent>_fk` ;
+  - pas de `_sk` / `_bk` ;
+  - les anciennes tables de référence en `pk_<table>` ne se renomment pas.
+- **Staging** (chargé par `LOAD` SQLcl, de façon positionnelle) :
+  - `collect_id` en première colonne, les colonnes à `DEFAULT` en fin de table ;
+  - noms de moins de 30 caractères ;
+  - un `TIMESTAMP` exige un `TIMESTAMP_FORMAT`.
+
+  Une colonne déplacée ne lève aucune erreur : elle décale tout en silence.
+- **APEX** :
+  - pas de fil d'Ariane : une nouvelle page porte une région `page-title` en `staticContent` ;
+  - le SQL d'un `.apx` garde des parenthèses équilibrées, sinon l'audit hors ligne perd le
+    scope des régions ;
+  - une colonne à retirer de l'écran passe en `type: hidden` et reste dans la requête (des
+    liens et des rangs l'adressent).
+- **Jeu de démo** : après tout changement de règle, lancer `fixtures/check_baseline.sh` et
+  **lire le diff**. On ne recapture (`--capture`) qu'un écart expliqué.
+- **MR empilées** : une MR dont la base vient d'être mergée se re-cible sur `main`, sinon elle
+  se merge dans une branche morte. C'est arrivé à la PR #42 de `dbinventory`.
+
 ## Outillage portable Windows et Linux : ne pas le réduire à Linux
 
 `database/dbinventory/migrate.sh`, `apex/dbinventory/bin/*.sh`, `fixtures/*.sh` et

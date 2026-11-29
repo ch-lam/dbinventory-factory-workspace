@@ -77,6 +77,16 @@ Choix du responsable, repris du dépôt `dbinventory` :
     scope des régions ;
   - une colonne à retirer de l'écran passe en `type: hidden` et reste dans la requête (des
     liens et des rangs l'adressent).
+- **Droits (RBAC, #7)** : la connexion se fait sur `ref_security_user` (`pkg_dbinv_security`).
+  Les rôles `INFRA`, `DBA`, `RSSI`, `DPO`, `ADMIN` sont activés à la connexion comme groupes
+  dynamiques ; un schéma d'autorisation les teste en `isInRoleOrGroup` avec
+  `settings { type: custom }` et les codes de rôle, jamais un nom de personne ni une ACL APEX.
+  Un rôle ajouté à un utilisateur ne compte qu'à sa connexion suivante. L'empreinte de
+  `DBINVENTORY_ADMIN` est calculée par une copie de `hash_password` dans `V__007` :
+  `fixtures/checks/T_006` prouve qu'elle concorde avec le package.
+- **Une entrée de menu porte sa propre autorisation** : ne pas compter sur le schéma de la
+  page cible pour la masquer. Toute entrée vers une page protégée porte le même
+  `security { authorizationScheme }` (l'entrée Administration n'en avait pas avant #7).
 - **Jeu de démo** : après tout changement de règle, lancer `fixtures/check_baseline.sh` et
   **lire le diff**. On ne recapture (`--capture`) qu'un écart expliqué.
 - **MR empilées** : une MR dont la base vient d'être mergée se re-cible sur `main`, sinon elle

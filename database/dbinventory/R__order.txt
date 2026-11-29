@@ -10,6 +10,7 @@ R__pkg_dbinv_discovery.sql
 R__pkg_dbinv_exception.sql
 R__pkg_dbinv_application.sql
 R__pkg_dbinv_transfer.sql
+R__pkg_dbinv_security.sql
 
 # ---- Views
 R__v_benchmark_mapping_gap.sql
@@ -35,6 +36,7 @@ R__pkg_dbinv_discovery_BODY.sql
 R__pkg_dbinv_exception_BODY.sql
 R__pkg_dbinv_application_BODY.sql
 R__pkg_dbinv_transfer_BODY.sql
+R__pkg_dbinv_security_BODY.sql
 
 # ---- Triggers (after the packages they call)
 R__ref_exception_event_append_only.sql

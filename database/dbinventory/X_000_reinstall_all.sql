@@ -26,6 +26,7 @@ set define off
 @V__004_create_discovery.sql
 @V__005_initial_data.sql
 @V__006_create_application_model.sql
+@V__007_create_security_model.sql
 
 -- ---- R__ : code, in the order of R__order.txt
 @R__pkg_dbinv_inventory.sql
@@ -34,6 +35,7 @@ set define off
 @R__pkg_dbinv_exception.sql
 @R__pkg_dbinv_application.sql
 @R__pkg_dbinv_transfer.sql
+@R__pkg_dbinv_security.sql
 @R__v_benchmark_mapping_gap.sql
 @R__v_entity_ancestry.sql
 @R__v_exception_finding_match.sql
@@ -55,6 +57,7 @@ set define off
 @R__pkg_dbinv_exception_BODY.sql
 @R__pkg_dbinv_application_BODY.sql
 @R__pkg_dbinv_transfer_BODY.sql
+@R__pkg_dbinv_security_BODY.sql
 @R__ref_exception_event_append_only.sql
 @R__ref_exc_doc_before_write.sql
 @R__ref_exc_doc_journal.sql

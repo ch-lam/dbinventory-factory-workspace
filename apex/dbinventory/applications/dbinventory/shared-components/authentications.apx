@@ -3,3 +3,16 @@ authentication oracle-apex-accounts (
     type: oracleApexAccounts
 )
 
+authentication dbinventory-accounts (
+    name: dbInventory Accounts
+    type: custom
+    settings {
+        authFunctionName: pkg_dbinv_security.authenticate
+    }
+    loginProcessing {
+        postAuthenticationProcedureName: pkg_dbinv_security.post_authenticate
+    }
+    comments {
+        comments: Current scheme of the application (ticket 7). Sign-in on table ref_security_user - salted, iterated SHA-512 fingerprint - until the AD authentication is in place. post_authenticate enables the role codes of the user's groups (INFRA, DBA, RSSI, DPO, ADMIN) as dynamic groups, read by the isInRoleOrGroup schemes of authorizations.apx through sourceForRoleOrGroupSchemes = authenticationScheme in application.apx. A refusal, whatever its cause (unknown user, inactive user, no password, wrong password), is the same generic message on page 9999.
+    }
+)

@@ -82,11 +82,16 @@ create or replace package pkg_dbinv_exception as
 
    procedure submit ( p_exception_id number, p_note varchar2 default null );
 
-   -- Approves. Refuses when the approver is the author. Approving a renewal
-   -- supersedes the derogation it replaces.
+   -- approve, reject and revoke_exception are decisions: they run only inside
+   -- an APEX session of the application, for a user who holds the authorization
+   -- Can Decide Derogation (roles RSSI, DPO), and raise ORA-20028 otherwise. No
+   -- script decides on a derogation, and an SQL session has no role to check.
+
+   -- Approves, in the name of the signed-in user: the approver is never passed
+   -- in, so it cannot be typed. Refuses when that user is the author (ORA-20024).
+   -- Approving a renewal supersedes the derogation it replaces.
    procedure approve (
       p_exception_id number,
-      p_approver     varchar2 default nvl(sys_context('APEX$SESSION','APP_USER'), user),
       p_note         varchar2 default null
    );
 

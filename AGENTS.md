@@ -119,8 +119,8 @@ Choix du responsable, repris du dépôt `dbinventory` :
   copie des variables dans un autre fichier ; une couleur nouvelle s'ajoute là.
 - **Bande Posture NIS2** : six requêtes `*-nis2` identiques au type d'entité et à l'item près ;
   en changer une, c'est changer les six. La région prend le modèle sans habillage
-  `@/blank-with-attributes` (aucune bordure ni ombre de modèle) ; le panneau (`--dbinv-panel`,
-  coins de 10 px, marge de `.dbinv-kgroup`) est dessiné par `.nis2-band` dans `css/nis2.css`, sans
+  `@/blank-with-attributes` (aucune bordure, ombre ni marge de modèle) ; le panneau (`--dbinv-panel`,
+  coins de 10 px, marge basse de 16 px comme les autres régions) est dessiné par `.nis2-band` dans `css/nis2.css`, sans
   classe interne d'APEX. Ni titre de bande ni ligne secondaire : une tuile = chiffre + titre du
   domaine. Le balisage est complet dans une seule colonne
   (`escapeSpecialChars: false`) ; le séparateur de l'info-bulle est écrit `&#183;` (jamais `chr(183)`, invalide

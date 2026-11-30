@@ -172,7 +172,7 @@ create or replace package body pkg_dbinv_scoring as
             -- checked passed even without the password policy), a regular login
             -- on the password policy alone.
             select 'MSSQL_LOGIN_SYSADMIN_EXPIRATION', l.servername, cast(null as varchar2(50 char)), l.login_name,
-                   case when l.login_name in ( 'sa', 'monitoring' ) then 1
+                   case when l.login_name = 'sa' then 1
                         when l.is_expiration_checked = 1 then 1
                         else 0 end,
                    l.login_name,
@@ -181,13 +181,31 @@ create or replace package body pkg_dbinv_scoring as
             where l.is_sysadmin = 1
             union all
             select 'MSSQL_LOGIN_POLICY_CHECKED', l.servername, cast(null as varchar2(50 char)), l.login_name,
-                   case when l.login_name in ( 'sa', 'monitoring' ) then 1
+                   case when l.login_name = 'sa' then 1
                         when l.is_policy_checked = 1 then 1
                         else 0 end,
                    l.login_name,
                    'is_policy_checked=1'
             from mssql_security_logins l
             where l.is_sysadmin <> 1
+            union all
+            -- ---------- collect accounts ----------
+            -- 'monitoring' and 'chl_monitoring' are the collect accounts of dbInventory
+            -- and of Zabbix. They must not be sysadmin, unless disabled (a disabled
+            -- account cannot be used). mssql_security_logins can hold two rows for one
+            -- login (access_method 'sysadmin membership' and 'CONTROL SERVER'): the
+            -- group by keeps one row per account and instance.
+            select 'MSSQL_COLLECT_ACCOUNT_NOT_SYSADMIN', c.servername, cast(null as varchar2(50 char)), c.login_name,
+                   case when c.is_sysadmin = 0 or c.is_disabled = 1 then 1 else 0 end,
+                   c.login_name || ' (' || case when c.is_sysadmin = 1 then 'sysadmin' else 'not sysadmin' end
+                                || ', ' || case when c.is_disabled = 1 then 'disabled' else 'active' end || ')',
+                   'not sysadmin, or disabled'
+            from ( select l.servername, l.login_name,
+                          max( nvl( l.is_sysadmin, 0 ) ) is_sysadmin,
+                          max( nvl( l.is_disabled, 0 ) ) is_disabled
+                     from mssql_security_logins l
+                    where l.login_name in ( 'monitoring', 'chl_monitoring' )
+                    group by l.servername, l.login_name ) c
             union all
             -- ---------- authentication mode ----------
             -- Read from mssql_hosts rather than from a security table: the

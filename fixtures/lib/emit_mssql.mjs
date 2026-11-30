@@ -271,7 +271,11 @@ export function emitMssql (ctx) {
    // ------------------------------------------------------------- logins
    // Deux règles partitionnent la population sur is_sysadmin : un sysadmin est
    // jugé sur l'expiration du mot de passe, un login ordinaire sur la politique.
-   // 'sa' et 'monitoring' sont conformes par construction dans les deux cas.
+   // 'sa' est conforme par construction dans les deux cas. 'monitoring' ne l'est plus
+   // par exemption (#18) : il est jugé comme les autres, avec is_policy_checked = 1 comme
+   // le crée le vrai script. Les trois premières instances de la liste (rang, sans tirage
+   // aléatoire) exercent MSSQL_COLLECT_ACCOUNT_NOT_SYSADMIN : monitoring sysadmin actif
+   // (écart) ; monitoring sysadmin désactivé + chl_monitoring non sysadmin ; chl_monitoring seul.
    const sysadmins = [], regulars = [];
    for (const i of instances) {
       sysadmins.push({ inst: i, name: `adm_${i.host.short.replace(/-/g, '')}` });
@@ -280,14 +284,26 @@ export function emitMssql (ctx) {
    const expBad = flag(sysadmins, 'MSSQL_LOGIN_SYSADMIN_EXPIRATION');
    const polBad = flag(regulars, 'MSSQL_LOGIN_POLICY_CHECKED');
    const secLogins = [];
-   for (const i of instances) {
+   instances.forEach((i, rank) => {
       const base = { collect_id: cid, collect_target: i.host.fqdn, servername: i.serverName,
                      access_method: 'SQL_LOGIN', is_disabled: 0, create_date: '2021-03-15 09:12:00' };
       secLogins.push({ ...base, login_name: 'sa', principal_id: 1, is_sysadmin: 1,
                        is_policy_checked: 0, is_expiration_checked: 0 });
-      secLogins.push({ ...base, login_name: 'monitoring', principal_id: 2, is_sysadmin: 0,
-                       is_policy_checked: 0, is_expiration_checked: 0 });
-   }
+      const mon = { ...base, login_name: 'monitoring', principal_id: 2, is_sysadmin: 0,
+                    is_policy_checked: 1, is_expiration_checked: 0 };
+      const chl = { ...base, login_name: 'chl_monitoring', principal_id: 3, is_sysadmin: 0,
+                    is_policy_checked: 1, is_expiration_checked: 1 };
+      if (rank === 0) {            // monitoring sysadmin et actif : écart
+         secLogins.push({ ...mon, is_sysadmin: 1, is_expiration_checked: 1 });
+      } else if (rank === 1) {     // monitoring sysadmin désactivé, chl_monitoring non sysadmin : conforme
+         secLogins.push({ ...mon, is_sysadmin: 1, is_expiration_checked: 1, is_disabled: 1 });
+         secLogins.push(chl);
+      } else if (rank === 2) {     // chl_monitoring seul : conforme
+         secLogins.push(chl);
+      } else {
+         secLogins.push(mon);
+      }
+   });
    for (const s of sysadmins) {
       secLogins.push({ collect_id: cid, collect_target: s.inst.host.fqdn, servername: s.inst.serverName,
                        login_name: s.name, principal_id: 10, is_sysadmin: 1,

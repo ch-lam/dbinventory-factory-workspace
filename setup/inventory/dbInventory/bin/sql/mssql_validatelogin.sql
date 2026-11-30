@@ -1,3 +1,9 @@
+-- N'est plus appele par get_info_mssql.sh (ticket #17).
+-- sp_validatelogins exige sysadmin ou securityadmin, ce que le compte de collecte en
+-- moindre privilege (#14) n'a pas, et ses donnees (mssql_validatelogin) ne servent a
+-- aucune regle. get_info_mssql.sh produit toujours un mssql_validatelogin.csv VIDE,
+-- pour que load_info_mssql.sh et le jeu de demo ne changent pas. La future regle
+-- "logins Windows orphelins" aura son propre mecanisme privilegie, qui reprendra ce script.
  IF (OBJECT_ID('tempdb..#invalidlogins') IS NOT NULL)
 BEGIN
 DROP TABLE #invalidlogins

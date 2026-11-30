@@ -137,6 +137,13 @@ Choix du responsable, repris du dépôt `dbinventory` :
 - **MR empilées** : une MR dont la base vient d'être mergée se re-cible sur `main`, sinon elle
   se merge dans une branche morte. C'est arrivé à la PR #42 de `dbinventory`.
 
+- **Collecte MSSQL sans `sysadmin` (#17)** : le registre se lit par `sys.dm_server_registry` (filtre sur le
+  chemin complet `...\\MSSQL%\\MSSQLServer[\\SuperSocketNetLib[\\Tcp\\IPAll]]`, jamais sur le seul `value_name`)
+  et le compte de service par `sys.dm_server_services` (ligne `sqlservr.exe`, pas l'Agent) ; plus de
+  `xp_instance_regread`. Une valeur absente reste vide (`NumErrorlogFiles` : `-1`, `AuditLevel` : NULL), jamais `0`,
+  qui voudrait dire « non caché » ou « aucun audit » pour le scoring. `sp_validatelogins` n'est plus appelé :
+  `mssql_validatelogin.csv` est produit vide.
+
 - **Collecte MSSQL : erreurs de `sqlcmd` (#16)** : `sqlcmd_run` passe `-b -r1` et le mot de passe par
   `SQLCMDPASSWORD` (jamais `-P`, jamais `set -x`) ; le stderr va dans `bin/logs/get_info_mssql*_<date>.log`.
   Un `grep -v` dans un tuyau rend 1 quand rien ne passe (sortie vide) : avec `set -o pipefail`, c'est une

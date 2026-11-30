@@ -68,11 +68,11 @@ while IFS=';' read -r env license server; do
         | sed "/^[[:space:]]*\$/! s/^/${prefix}/" \
         >> "${LIST_DIR}/mssql_loginwoperm_temp.csv" || log_err "${target}" "mssql_loginwithoutperm.sql"
 
-    sqlcmd_run "${target}" "${SQL_DIR}/mssql_validatelogin.sql" \
-        | sed "/^[[:space:]]*\$/! s/^/${prefix}/" \
-        >> "${LIST_DIR}/mssql_validatelogin_temp.csv" || log_err "${target}" "mssql_validatelogin.sql"
-
 done < <(grep -v '^\s*#' "${LIST_FILE}" | grep -v '^\s*$' | sort -u)
+
+# mssql_validatelogin.sql (validation des logins Windows, sysadmin/securityadmin) n'est plus appelé
+# (#17) : le CSV reste produit, vide, pour que le chargement ne change pas.
+: > "${LIST_DIR}/mssql_validatelogin_temp.csv"
 
 # ── Finalisation ──────────────────────────────────────────────────────────────
 log "Finalisation..."

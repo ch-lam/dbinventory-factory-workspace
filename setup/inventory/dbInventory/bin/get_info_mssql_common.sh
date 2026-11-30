@@ -53,7 +53,7 @@ log_err() {
 # Le stderr est ajouté au journal de la collecte ; s'il y a échec, sa première
 # ligne non vide est gardée pour log_err. Ne jamais mettre set -x ici : il
 # afficherait le mot de passe.
-# Usage : sqlcmd_run_raw sqlcmd_args... ; code retour de sqlcmd
+# Usage : sqlcmd_run_raw label sqlcmd_args... ; code retour de sqlcmd (label : instance et script, pour le journal)
 sqlcmd_run_raw() {
     local label="$1" rc=0 errf; shift
     errf="$(mktemp)"

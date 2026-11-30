@@ -1,0 +1,33 @@
+#!/bin/bash
+# Faux sqlcmd pour le test du banc. Pilotage par variables d'environnement :
+#   FAKE_DENY_USER    compte à qui on refuse ce qui suit ;
+#   FAKE_DENY_MATCH   sous-chaîne du texte -Q ou du nom de fichier -i refusé ;
+#   FAKE_DIFF_MATCH   sous-chaîne du fichier -i dont le contenu diffère pour FAKE_DENY_USER.
+# Le refus imprime le mot de passe dans son message : le banc doit le masquer.
+user="" pass="${SQLCMDPASSWORD:-}" query="" file=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -U) user="$2"; shift 2;;
+        -P) pass="$2"; shift 2;;
+        -Q) query="$2"; shift 2;;
+        -i) file="$2"; shift 2;;
+        -S|-w|-s) shift 2;;
+        *) shift;;
+    esac
+done
+text="${query}${file##*/}"
+if [ -n "${FAKE_DENY_MATCH:-}" ] && [ "$user" = "${FAKE_DENY_USER:-}" ] && [[ "$text" == *"$FAKE_DENY_MATCH"* ]]; then
+    echo "Msg 229, Level 14, State 5, Server FAKE, Line 1 The SELECT permission was denied (login ${user}, secret ${pass})." >&2
+    exit 1
+fi
+if [ -n "$query" ]; then
+    case "$query" in *"select 'OK'"*) echo OK;; esac
+    exit 0
+fi
+base="${file##*/}"
+third="ligne3"
+# Même nombre de lignes, une valeur change : seul le contenu trié trahit l'écart.
+if [ -n "${FAKE_DIFF_MATCH:-}" ] && [ "$user" = "${FAKE_DENY_USER:-}" ] && [[ "$base" == *"$FAKE_DIFF_MATCH"* ]]; then
+    third="ligne9"
+fi
+printf '%s,ligne2\n%s,ligne1\n%s,%s\n' "$base" "$base" "$base" "$third"

@@ -134,6 +134,10 @@ Choix du responsable, repris du dépôt `dbinventory` :
   grises, repris de `.dbinv-kgh`) et `.t-Region-body` (marges). Le modèle `@/standard` n'offre
   pas ce style par option. **À revoir à chaque montée de version d'APEX** : si elles changent, les
   panneaux reviennent au style du thème sans erreur.
+- **Banc d'essai MSSQL** (`setup/targets/mssql/`) : `check_mssql.sh` préfixe son `PATH` de
+  `/opt/mssql-tools18/bin`, qui passe devant un faux `sqlcmd` du test ; `test/run_bench_test.sh`
+  en lance donc une copie sans cette ligne. Un `sqlcmd` qui échoue sur une requête rend 0 sans
+  `-b` : le banc lance toujours `-b -r1` et lit le code retour.
 - **MR empilées** : une MR dont la base vient d'être mergée se re-cible sur `main`, sinon elle
   se merge dans une branche morte. C'est arrivé à la PR #42 de `dbinventory`.
 

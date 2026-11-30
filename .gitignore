@@ -51,3 +51,4 @@ dbinventory_applications_*.json
 # run, régénérée à chaque déploiement, pas de la source. Règle ancrée à la racine :
 # apex/dbinventory/applications/dbinventory/deployments/default.json, lui, est versionné.
 /deployments/
+bench_results/

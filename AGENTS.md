@@ -137,6 +137,14 @@ Choix du responsable, repris du dépôt `dbinventory` :
 - **MR empilées** : une MR dont la base vient d'être mergée se re-cible sur `main`, sinon elle
   se merge dans une branche morte. C'est arrivé à la PR #42 de `dbinventory`.
 
+- **Collecte MSSQL : erreurs de `sqlcmd` (#16)** : `sqlcmd_run` passe `-b -r1` et le mot de passe par
+  `SQLCMDPASSWORD` (jamais `-P`, jamais `set -x`) ; le stderr va dans `bin/logs/get_info_mssql*_<date>.log`.
+  Un `grep -v` dans un tuyau rend 1 quand rien ne passe (sortie vide) : avec `set -o pipefail`, c'est une
+  fausse erreur. Utiliser `drop_lines` (get_info_mssql_common.sh), pas `grep -v`. Un `.sql` ne doit pas
+  pouvoir lever d'erreur « normale » (version ancienne) : avec `-b` elle devient une alerte ; tester la
+  version dans la requête. `setup/inventory/dbInventory/test/test_get_info_mssql.sh` (faux `sqlcmd`, sans
+  SQL Server) le prouve ; `--capture` ne refait les CSV de référence qu'avec un format changé volontairement.
+
 ## Outillage portable Windows et Linux : ne pas le réduire à Linux
 
 `database/dbinventory/migrate.sh`, `apex/dbinventory/bin/*.sh`, `fixtures/*.sh` et

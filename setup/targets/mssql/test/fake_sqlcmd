@@ -4,20 +4,23 @@
 #   FAKE_DENY_MATCH   sous-chaîne du texte -Q ou du nom de fichier -i refusé ;
 #   FAKE_DIFF_MATCH   sous-chaîne du fichier -i dont le contenu diffère pour FAKE_DENY_USER.
 # Le refus imprime le mot de passe dans son message : le banc doit le masquer.
-user="" pass="${SQLCMDPASSWORD:-}" query="" file=""
+user="" pass="${SQLCMDPASSWORD:-}" query="" file="" r1=0
 while [ $# -gt 0 ]; do
     case "$1" in
         -U) user="$2"; shift 2;;
         -P) pass="$2"; shift 2;;
         -Q) query="$2"; shift 2;;
         -i) file="$2"; shift 2;;
+        -r1|-r) r1=1; shift;;
         -S|-w|-s) shift 2;;
         *) shift;;
     esac
 done
 text="${query}${file##*/}"
 if [ -n "${FAKE_DENY_MATCH:-}" ] && [ "$user" = "${FAKE_DENY_USER:-}" ] && [[ "$text" == *"$FAKE_DENY_MATCH"* ]]; then
-    echo "Msg 229, Level 14, State 5, Server FAKE, Line 1 The SELECT permission was denied (login ${user}, secret ${pass})." >&2
+    # Comme le vrai : sans -r1 le refus arrive sur stdout, avec -r1 sur stderr.
+    msg="Msg 229, Level 14, State 5, Server FAKE, Line 1 The SELECT permission was denied (login ${user}, secret ${pass})."
+    if [ "$r1" = 1 ]; then echo "$msg" >&2; else echo "$msg"; fi
     exit 1
 fi
 if [ -n "$query" ]; then

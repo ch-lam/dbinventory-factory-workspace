@@ -87,15 +87,15 @@ DIFFS=0
 printf 'type;nom;resultat_reference;resultat_candidat;ecart;detail\n' > "$CSV"
 printf '%-6s %-44s %-22s %-22s %s\n' TYPE CHECK REFERENCE CANDIDAT ECART
 
-emit() { # type nom ref cand detail
+emit() { # type nom ref cand detail [force]
     local mark=""
-    if [ "$3" != "$4" ]; then mark="ÉCART"; DIFFS=$((DIFFS + 1)); fi
+    if [ "$3" != "$4" ] || [ -n "${6:-}" ]; then mark="ÉCART"; DIFFS=$((DIFFS + 1)); fi
     printf '%-6s %-44s %-22s %-22s %s\n' "$1" "$2" "$3" "$4" "$mark"
     [ -n "$mark" ] && [ -n "$5" ] && printf '         -> %s\n' "$5"
     { printf '%s;%s;%s;%s;%s;' "$1" "$2" "$3" "$4" "$mark"; csv_q "$5"; printf '\n'; } >> "$CSV"
 }
 
-# run_check <ref|cand> <nom> <type> -- commande... : sortie dans OUT/<compte>/<nom>.txt,
+# run_cmd <ref|cand> <nom> commande... : sortie dans OUT/<compte>/<nom>.txt,
 # résultat dans la variable RES, première ligne de sortie dans MSG.
 run_cmd() {
     local who="$1" name="$2"; shift 2
@@ -106,10 +106,16 @@ run_cmd() {
     MSG="$(head -n 3 "$f" | one_line)"
 }
 
-# Lance la commande de CMD (tableau) pour un compte ; les deux comptes se suivent.
+# Affiche et enregistre la ligne d'un check, à partir de R_RES/R_MSG (référence) et C_RES/C_MSG (candidat).
 pair_done() { # type nom
     emit "$1" "$2" "$R_RES" "$C_RES" "réf: ${R_MSG} | cand: ${C_MSG}"
 }
+
+# Fichiers d'état du plugin (deltas) : un dossier par compte sous le dossier temporaire du banc.
+# Sans cela le plugin écrit dans /var/tmp/check_mssql_health, l'état que Zabbix utilise : faux
+# pics, ou « cannot write status file » si les droits des fichiers changent. Séparés aussi pour
+# que le candidat ne calcule pas son delta sur l'état laissé par la référence.
+mkdir -p "${TMP}/state_ref" "${TMP}/state_cand" || die "impossible de créer les dossiers d'état"
 
 PORT_ARGS=()
 [ -n "$PORT" ] && PORT_ARGS=(--port "$PORT")
@@ -125,8 +131,8 @@ done
 PLUGIN_RUN=("$PLUGIN")
 [ -x "$PLUGIN" ] || PLUGIN_RUN=(perl "$PLUGIN")
 for mode in $HEALTH_MODES; do
-    run_cmd ref  "health_${mode}" "${PLUGIN_RUN[@]}" --hostname "$HOST" "${PORT_ARGS[@]}" --username "$BENCH_REF_USER"  --password "$BENCH_REF_PASS"  --mode "$mode"; R_RES="$RES"; R_MSG="$MSG"
-    run_cmd cand "health_${mode}" "${PLUGIN_RUN[@]}" --hostname "$HOST" "${PORT_ARGS[@]}" --username "$BENCH_CAND_USER" --password "$BENCH_CAND_PASS" --mode "$mode"; C_RES="$RES"; C_MSG="$MSG"
+    run_cmd ref  "health_${mode}" "${PLUGIN_RUN[@]}" --hostname "$HOST" "${PORT_ARGS[@]}" --username "$BENCH_REF_USER"  --password "$BENCH_REF_PASS"  --statefilesdir "${TMP}/state_ref" --mode "$mode"; R_RES="$RES"; R_MSG="$MSG"
+    run_cmd cand "health_${mode}" "${PLUGIN_RUN[@]}" --hostname "$HOST" "${PORT_ARGS[@]}" --username "$BENCH_CAND_USER" --password "$BENCH_CAND_PASS" --statefilesdir "${TMP}/state_cand" --mode "$mode"; C_RES="$RES"; C_MSG="$MSG"
     pair_done HEALTH "$mode"
 done
 
@@ -157,8 +163,8 @@ for name in $(sql_files); do
     [ -f "$f" ] || continue
     base="${name%.sql}"
     if grep -iE "$WRITE_RE" "$f" | grep -qv '#'; then
-        emit SQL "$base" "REFUSE-ECRITURE" "REFUSE-ECRITURE" "écriture hors table temporaire : non lancé"
-        DIFFS=$((DIFFS + 1)); continue
+        emit SQL "$base" "REFUSE-ECRITURE" "NON-LANCE" "écriture hors table temporaire : non lancé" force
+        continue
     fi
     sql_run ref  "$BENCH_REF_USER"  "$BENCH_REF_PASS"  "$f" "$base"; R_RES="$RES"; R_MSG="$MSG"
     sql_run cand "$BENCH_CAND_USER" "$BENCH_CAND_PASS" "$f" "$base"; C_RES="$RES"; C_MSG="$MSG"

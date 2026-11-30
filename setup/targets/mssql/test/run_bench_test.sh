@@ -42,10 +42,10 @@ check "ligne failed-jobs marquée ÉCART" "$(grep -E '^HEALTH +failed-jobs .*ÉC
 check "message d'erreur du candidat affiché" "$(grep -q 'permission denied on mode failed-jobs' "${W}/s2.out"; echo $?)"
 unset FAKE_DENY_MODE
 
-echo "Scénario 3 : mode check_mssql.sh refusé au candidat seulement"
+echo "Scénario 3 : refus sur un mode check_mssql.sh (sqlcmd sans -b ni -r1 : refus sur stdout, avalé)"
 FAKE_DENY_MATCH="sys.databases" run s3
-check "code retour 1" "$([ "$(cat "${W}/s3.rc")" = 1 ]; echo $?)"
-check "check_database_online marqué ÉCART" "$(grep -E '^ZBX +check_database_online .*ÉCART' "${W}/s3.out" >/dev/null; echo $?)"
+check "check_database_online : 0:OK des deux côtés, pas d'ÉCART (limite connue, voir la doc)" "$(grep -E '^ZBX +check_database_online +0:OK +0:OK *$' "${W}/s3.out" >/dev/null; echo $?)"
+check "check_connect reste 0:OK des deux côtés" "$(grep -E '^ZBX +check_connect +0:OK +0:OK *$' "${W}/s3.out" >/dev/null; echo $?)"
 
 echo "Scénario 4 : requête SQL refusée au candidat seulement"
 FAKE_DENY_MATCH="mssql_getlogins.sql" run s4
@@ -67,7 +67,10 @@ done
 check "aucune occurrence des deux mots de passe (écran, CSV, dossiers de résultats)" "$leak"
 check "le message de refus est bien présent, mot de passe masqué" "$(grep -rq 'secret \*\*\*' "${W}"/out_s4; echo $?)"
 
-echo "Scénario 7 : usage"
+echo "Scénario 7 : le plugin reçoit --statefilesdir (le faux rend UNKNOWN sans)"
+check "aucun mode du plugin en UNKNOWN au scénario 1" "$(grep -E '^HEALTH .*3:UNKNOWN' "${W}/s1.out" >/dev/null; [ $? -ne 0 ]; echo $?)"
+
+echo "Scénario 8 : usage"
 BENCH_REF_PASS= "$BENCH" fake-host,1433 >/dev/null 2>&1; rc=$?
 check "mot de passe manquant : code 2" "$([ $rc = 2 ]; echo $?)"
 

@@ -138,6 +138,11 @@ Choix du responsable, repris du dépôt `dbinventory` :
   `/opt/mssql-tools18/bin`, qui passe devant un faux `sqlcmd` du test ; `test/run_bench_test.sh`
   en lance donc une copie sans cette ligne. Un `sqlcmd` qui échoue sur une requête rend 0 sans
   `-b` : le banc lance toujours `-b -r1` et lit le code retour.
+- **Plugin `check_mssql_health` lancé hors Zabbix** : toujours avec `--statefilesdir` vers un
+  dossier à soi. Par défaut il écrit ses deltas dans `/var/tmp/check_mssql_health`, l'état de
+  Zabbix : faux pics, ou « cannot write status file » si les droits des fichiers changent.
+  Aussi, `check_mssql.sh` lance `sqlcmd` sans `-b -r1` : un refus de droit y répond `OK`.
+
 - **MR empilées** : une MR dont la base vient d'être mergée se re-cible sur `main`, sinon elle
   se merge dans une branche morte. C'est arrivé à la PR #42 de `dbinventory`.
 

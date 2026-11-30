@@ -32,9 +32,14 @@ Pour chaque compte, le banc lance :
    `create-monitoring-user`, `delete-monitoring-user`, `encode`, `decode`, `sql`, `sql-runtime`,
    `aps-*`, voir le commentaire du script) ;
 3. chaque `mssql_*.sql` appelé par `get_info_mssql*.sh`, par `sqlcmd -b -r1`. Un fichier qui écrit
-   hors table temporaire (`#`) n'est pas lancé et ressort en écart `REFUSE-ECRITURE`.
+   hors table temporaire (`#`) n'est pas lancé et ressort en écart (`REFUSE-ECRITURE` / `NON-LANCE`).
 
-Variables facultatives : `BENCH_OUT_DIR` (dossier des résultats, `./bench_results` par défaut),
+Le plugin reçoit `--statefilesdir` : un dossier d'état par compte, sous le dossier temporaire du banc
+(supprimé à la fin). Le banc n'écrit donc jamais dans `/var/tmp/check_mssql_health`, l'état que
+Zabbix utilise. Les modes à delta (cpu-busy, transactions, locks-*…) s'initialisent à chaque passe :
+leur statut d'initialisation est le même des deux côtés, et c'est ce que compare le banc.
+
+Variables facultatives : `BENCH_OUT_DIR` (dossier des résultats, `./bench_results` par défaut, ignoré par git),
 `BENCH_TIMEOUT` (secondes par check, 180).
 
 Code retour : **0** sans écart, **1** avec au moins un écart, **2** erreur d'usage (variable ou
@@ -51,6 +56,12 @@ Une ligne par check : type (`ZBX`, `HEALTH`, `SQL`), nom, résultat référence,
 | `+ERR` en suffixe | la sortie contient un marqueur d'erreur (permission, `Msg …, Level`, `Login failed`…). |
 | `rc=0 lignes=12` | requête SQL : code retour de `sqlcmd` et nombre de lignes de données. |
 | `… CONTENU` | même code et même nombre de lignes, mais le contenu trié des deux sorties diffère. |
+
+**Limite des lignes `ZBX`** : `check_mssql.sh` lance `sqlcmd` sans `-b` ni `-r1`, donc un refus
+(`Msg 229 …`) arrive sur la sortie standard et est avalé : `check_database_online`,
+`check_database_diffbackup_age` et `check_backup_jobs_failed` répondent `0:OK` des deux côtés même
+si un droit manque. Un `0:OK` des deux côtés sur ces trois modes **ne prouve pas le droit** ; ce sont
+les lignes `SQL` (lancées avec `-b -r1`) et `check_connect` qui le prouvent.
 
 Les seuils étant les mêmes pour les deux comptes, **seuls les statuts et les erreurs sont
 comparés**, pas les valeurs mesurées. Lecture d'un écart :

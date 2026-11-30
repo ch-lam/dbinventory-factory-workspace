@@ -10,18 +10,75 @@ différence :
 Le banc est **en lecture seule** : il ne crée rien, ne modifie rien, et ne touche ni au compte
 `monitoring` ni à Zabbix. Il ne remplace pas la création du compte (#15).
 
-## Lancer
+## Prérequis
 
-Depuis le serveur de collecte (là où se trouvent `sqlcmd` et `setup/inventory/`) :
+- **Les deux comptes existent sur l'instance.** `monitoring` est l'existant ; `chl_monitoring` se
+  crée avec le script de #15, `setup/targets/mssql/MSSQL_create_chl_monitoring.sql` (voir
+  `setup/targets/mssql/README.md`, branche `integration/mssql-14`). Sans lui, **toutes** les lignes
+  du candidat sont en écart : regarder d'abord la ligne `check_connect`. Si elle n'est pas `0:OK`
+  des deux côtés, le reste du tableau ne dit rien sur les droits.
+- **`sqlcmd`** : le banc ajoute `/opt/mssql-tools18/bin` en tête du `PATH` s'il existe (comme
+  `check_mssql.sh`), puis cherche `sqlcmd`. Sinon il s'arrête (code 2) en disant où il a cherché.
+- **Le plugin** `setup/inventory/dbMonitoring/bin/check_mssql_health.sh` (ConSol, Perl, autonome :
+  les modules `Monitoring::GLPlugin` sont dans le fichier). Le banc le lance par `perl` s'il n'est
+  pas exécutable. Ce que le code du plugin demande pour se connecter, selon `--method` :
+
+  | `--method` | Ce qu'il faut |
+  |---|---|
+  | `dbi` (**défaut**) | les modules Perl **`DBI` et `DBD::Sybase`** (`DBI:Sybase:`), eux-mêmes bâtis sur **FreeTDS** (ou Sybase OCS) ; `--hostname` + `--port` (1433 par défaut), ou `--server <nom>` = une section de `freetds.conf` |
+  | `sqsh` | l'exécutable **`sqsh`** dans le `PATH` (ou sous `$SQL_HOME`) ; sinon `UNKNOWN - sqsh command was not found` |
+  | `sqlrelay` | le module Perl `DBD::SQLRelay`, et `--socket` |
+  | `sqlcmd` | **inutilisable** : le code l'accepte comme valeur mais ne définit pas la classe correspondante |
+
+  Sans `--method`, c'est donc `dbi` : si `DBD::Sybase` manque, chaque mode répond
+  `CRITICAL - could not load perl module DBD::Sybase`, des deux côtés (aucun écart, mais rien
+  n'est contrôlé). **Ce qui n'est pas vérifié ici** : lequel de ces moyens est installé sur le
+  serveur de collecte, et avec quelle méthode Zabbix lance le plugin. À vérifier avant le banc :
+
+  ```bash
+  perl -MDBD::Sybase -e 'print "DBD::Sybase ok\n"'
+  perl setup/inventory/dbMonitoring/bin/check_mssql_health.sh --hostname srv-test01 --port 1433 \
+      --username monitoring --password '…' --mode connection-time
+  ```
+
+  Le second doit répondre `OK - … seconds to connect`. S'il échoue, reprendre les options du
+  template Zabbix qui lance ce plugin (méthode, `--server`…) et les passer au banc par
+  `BENCH_PLUGIN_OPTS` (ci-dessous). Le banc ne passe pas `--method` : il garde le défaut du plugin.
+- **Variables facultatives du script** (toutes ont un défaut) :
+
+  | Variable | Défaut | Rôle |
+  |---|---|---|
+  | `BENCH_PLUGIN` | `setup/inventory/dbMonitoring/bin/check_mssql_health.sh` | Le plugin à lancer. |
+  | `BENCH_CHECK_MSSQL` | `setup/inventory/dbMonitoring/bin/check_mssql.sh` | Le script des 5 modes Zabbix. |
+  | `BENCH_SQL_DIR` | `<BENCH_INFO_BIN_DIR>/sql` | Dossier des `mssql_*.sql`. |
+  | `BENCH_INFO_BIN_DIR` | `setup/inventory/dbInventory/bin` | Dossier des `get_info_mssql*.sh` qui disent quelles requêtes lancer. |
+  | `BENCH_OUT_DIR` | `./bench_results` | Dossier des résultats, relatif au dossier courant (ignoré par git). |
+  | `BENCH_TIMEOUT` | `180` | Secondes accordées à chaque check. |
+  | `BENCH_PLUGIN_OPTS` | vide | Options de connexion ajoutées à **chaque** appel du plugin, séparées par des espaces (ex. `"--method dbi --server MONSRV"`) ; sans guillemets internes. |
+  | `BENCH_TOOLS_DIR` | `/opt/mssql-tools18/bin` | Dossier ajouté en tête du `PATH` pour `sqlcmd` s'il existe (surtout pour le test). |
+
+## Lancer le banc
+
+Depuis la **racine du dépôt**, sur le serveur de collecte (là où se trouvent `sqlcmd`, le plugin et
+`setup/inventory/`). Chaque ligne se colle telle quelle ; remplacer `srv-test01,1433` par la cible.
 
 ```bash
-export BENCH_REF_USER=monitoring     BENCH_REF_PASS='…'
-export BENCH_CAND_USER=chl_monitoring BENCH_CAND_PASS='…'
-setup/targets/mssql/bench_chl_monitoring.sh <hôte,port>
+git fetch && git checkout integration/mssql-14
+export PATH=/opt/mssql-tools18/bin:$PATH
+export BENCH_REF_USER=monitoring BENCH_CAND_USER=chl_monitoring
+read -rs BENCH_REF_PASS;  export BENCH_REF_PASS
+read -rs BENCH_CAND_PASS; export BENCH_CAND_PASS
+setup/targets/mssql/bench_chl_monitoring.sh srv-test01,1433
 ```
 
+`read -rs` ne montre pas la saisie et ne la met pas dans l'historique : taper le mot de passe de
+`monitoring`, Entrée, puis celui de `chl_monitoring`, Entrée. Le banc affiche une ligne par check,
+puis `Résultats : ./bench_results/<AAAAMMJJ_HHMMSS>_<cible>` ; ce dossier (relatif au dossier
+courant, donc à la racine du dépôt ici) contient `resultats.csv` et les sorties (voir Résultats).
+Pour reprendre les options du template Zabbix, ajouter avant la dernière ligne, par exemple :
+`export BENCH_PLUGIN_OPTS="--method dbi"`.
+
 Les identifiants viennent **uniquement** de ces variables, jamais d'un argument du banc.
-Saisir les mots de passe sans les laisser dans l'historique du shell (`read -rs BENCH_REF_PASS`).
 
 Pour chaque compte, le banc lance :
 
@@ -38,9 +95,6 @@ Le plugin reçoit `--statefilesdir` : un dossier d'état par compte, sous le dos
 (supprimé à la fin). Le banc n'écrit donc jamais dans `/var/tmp/check_mssql_health`, l'état que
 Zabbix utilise. Les modes à delta (cpu-busy, transactions, locks-*…) s'initialisent à chaque passe :
 leur statut d'initialisation est le même des deux côtés, et c'est ce que compare le banc.
-
-Variables facultatives : `BENCH_OUT_DIR` (dossier des résultats, `./bench_results` par défaut, ignoré par git),
-`BENCH_TIMEOUT` (secondes par check, 180).
 
 Code retour : **0** sans écart, **1** avec au moins un écart, **2** erreur d'usage (variable ou
 argument manquant).

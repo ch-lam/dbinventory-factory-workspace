@@ -1,8 +1,9 @@
 #!/bin/bash
 # Faux plugin check_mssql_health pour le test du banc (mêmes options que le vrai).
 # FAKE_DENY_USER + FAKE_DENY_MODE : ce compte reçoit UNKNOWN sur ce mode.
-user="" pass="" mode="" sdir=""
+user="" pass="" mode="" sdir="" seen=" "
 while [ $# -gt 0 ]; do
+    seen="${seen}$1 "
     case "$1" in
         --username) user="$2"; shift 2;;
         --password) pass="$2"; shift 2;;
@@ -15,6 +16,10 @@ done
 # Le banc doit isoler les fichiers d'état : jamais le dossier par défaut de Zabbix.
 if [ -z "$sdir" ] || [ ! -d "$sdir" ] || [ "$sdir" = /var/tmp/check_mssql_health ]; then
     echo "UNKNOWN - --statefilesdir absent ou invalide"
+    exit 3
+fi
+if [ -n "${FAKE_REQUIRE_OPT:-}" ] && [[ "$seen" != *" ${FAKE_REQUIRE_OPT} "* ]]; then
+    echo "UNKNOWN - option ${FAKE_REQUIRE_OPT} absente"
     exit 3
 fi
 printf '%s %s\n' "$user" "$mode" >> "${sdir}/${mode}_state"

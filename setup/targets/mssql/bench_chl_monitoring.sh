@@ -20,6 +20,10 @@ INFO_BIN_DIR="${BENCH_INFO_BIN_DIR:-${INV}/dbInventory/bin}"
 SQL_DIR="${BENCH_SQL_DIR:-${INFO_BIN_DIR}/sql}"
 OUT_BASE="${BENCH_OUT_DIR:-./bench_results}"
 CHECK_TIMEOUT="${BENCH_TIMEOUT:-180}"
+# Dossier de sqlcmd (comme check_mssql.sh) ; surchargeable pour le test.
+TOOLS_DIR="${BENCH_TOOLS_DIR:-/opt/mssql-tools18/bin}"
+# Options de connexion ajoutées à chaque appel du plugin (ex. --method dbi), séparées par des espaces.
+read -r -a PLUGIN_OPTS <<< "${BENCH_PLUGIN_OPTS:-}"
 
 # Les 5 modes de check_mssql.sh (ceux de Zabbix), seuils par défaut.
 ZBX_MODES="check_connect check_database_online check_database_sqlexpress_space_used \
@@ -50,7 +54,8 @@ TARGET="$1"
 for v in BENCH_REF_USER BENCH_REF_PASS BENCH_CAND_USER BENCH_CAND_PASS; do
     [ -n "${!v:-}" ] || die "variable d'environnement ${v} manquante"
 done
-command -v sqlcmd >/dev/null 2>&1 || die "sqlcmd introuvable dans le PATH"
+[ -d "$TOOLS_DIR" ] && PATH="${TOOLS_DIR}:${PATH}"
+command -v sqlcmd >/dev/null 2>&1 || die "sqlcmd introuvable (cherché dans ${TOOLS_DIR} puis dans le PATH : ${PATH})"
 [ -f "$CHECK_MSSQL" ] || die "check_mssql.sh introuvable : ${CHECK_MSSQL}"
 [ -f "$PLUGIN" ] || die "plugin introuvable : ${PLUGIN}"
 [ -d "$SQL_DIR" ] || die "dossier SQL introuvable : ${SQL_DIR}"
@@ -131,8 +136,8 @@ done
 PLUGIN_RUN=("$PLUGIN")
 [ -x "$PLUGIN" ] || PLUGIN_RUN=(perl "$PLUGIN")
 for mode in $HEALTH_MODES; do
-    run_cmd ref  "health_${mode}" "${PLUGIN_RUN[@]}" --hostname "$HOST" "${PORT_ARGS[@]}" --username "$BENCH_REF_USER"  --password "$BENCH_REF_PASS"  --statefilesdir "${TMP}/state_ref" --mode "$mode"; R_RES="$RES"; R_MSG="$MSG"
-    run_cmd cand "health_${mode}" "${PLUGIN_RUN[@]}" --hostname "$HOST" "${PORT_ARGS[@]}" --username "$BENCH_CAND_USER" --password "$BENCH_CAND_PASS" --statefilesdir "${TMP}/state_cand" --mode "$mode"; C_RES="$RES"; C_MSG="$MSG"
+    run_cmd ref  "health_${mode}" "${PLUGIN_RUN[@]}" --hostname "$HOST" "${PORT_ARGS[@]}" --username "$BENCH_REF_USER"  --password "$BENCH_REF_PASS"  --statefilesdir "${TMP}/state_ref" "${PLUGIN_OPTS[@]}" --mode "$mode"; R_RES="$RES"; R_MSG="$MSG"
+    run_cmd cand "health_${mode}" "${PLUGIN_RUN[@]}" --hostname "$HOST" "${PORT_ARGS[@]}" --username "$BENCH_CAND_USER" --password "$BENCH_CAND_PASS" --statefilesdir "${TMP}/state_cand" "${PLUGIN_OPTS[@]}" --mode "$mode"; C_RES="$RES"; C_MSG="$MSG"
     pair_done HEALTH "$mode"
 done
 

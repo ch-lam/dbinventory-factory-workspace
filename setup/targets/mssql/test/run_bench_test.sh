@@ -18,6 +18,8 @@ export BENCH_CHECK_MSSQL="${W}/check_mssql.sh"
 export BENCH_PLUGIN="${HERE}/fake_check_mssql_health"
 export BENCH_REF_USER=monitoring BENCH_REF_PASS='Ref#Secret 1' \
        BENCH_CAND_USER=chl_monitoring BENCH_CAND_PASS='Cand$Secret*2'
+# Pas de /opt/mssql-tools18/bin réel devant le faux sqlcmd.
+export BENCH_TOOLS_DIR="${W}/pas-de-tools"
 export FAKE_DENY_USER=chl_monitoring
 
 fail=0
@@ -73,6 +75,20 @@ check "aucun mode du plugin en UNKNOWN au scénario 1" "$(grep -E '^HEALTH .*3:U
 echo "Scénario 8 : usage"
 BENCH_REF_PASS= "$BENCH" fake-host,1433 >/dev/null 2>&1; rc=$?
 check "mot de passe manquant : code 2" "$([ $rc = 2 ]; echo $?)"
+
+echo "Scénario 9 : BENCH_PLUGIN_OPTS ajouté à chaque appel du plugin"
+FAKE_REQUIRE_OPT=--method FAKE_DENY_MATCH="" run s9a
+check "sans BENCH_PLUGIN_OPTS, le faux (qui exige --method) répond UNKNOWN" "$(grep -qE '^HEALTH .*3:UNKNOWN' "${W}/s9a.out"; echo $?)"
+BENCH_PLUGIN_OPTS="--method dbi" FAKE_REQUIRE_OPT=--method FAKE_DENY_MATCH="" run s9b
+check "avec BENCH_PLUGIN_OPTS='--method dbi' : code 0, plus d'UNKNOWN" "$([ "$(cat "${W}/s9b.rc")" = 0 ] && ! grep -qE '^HEALTH .*3:UNKNOWN' "${W}/s9b.out"; echo $?)"
+
+echo "Scénario 10 : sqlcmd introuvable, le message dit où le banc a cherché"
+( PATH=/usr/bin:/bin BENCH_TOOLS_DIR="${W}/pas-de-tools" "$BENCH" fake-host,1433 > "${W}/s10.out" 2>&1; echo $? > "${W}/s10.rc" )
+if command -v sqlcmd >/dev/null 2>&1 && PATH=/usr/bin:/bin command -v sqlcmd >/dev/null 2>&1; then
+    echo "  (sqlcmd réel dans /usr/bin : scénario ignoré)"
+else
+    check "code 2 et message avec le dossier cherché" "$([ "$(cat "${W}/s10.rc")" = 2 ] && grep -q "pas-de-tools" "${W}/s10.out"; echo $?)"
+fi
 
 if [ $fail -eq 0 ]; then echo "TEST OK"; else echo "TEST EN ÉCHEC"; fi
 exit $fail

@@ -136,8 +136,8 @@ done
 PLUGIN_RUN=("$PLUGIN")
 [ -x "$PLUGIN" ] || PLUGIN_RUN=(perl "$PLUGIN")
 for mode in $HEALTH_MODES; do
-    run_cmd ref  "health_${mode}" "${PLUGIN_RUN[@]}" --hostname "$HOST" "${PORT_ARGS[@]}" --username "$BENCH_REF_USER"  --password "$BENCH_REF_PASS"  --statefilesdir "${TMP}/state_ref" "${PLUGIN_OPTS[@]}" --mode "$mode"; R_RES="$RES"; R_MSG="$MSG"
-    run_cmd cand "health_${mode}" "${PLUGIN_RUN[@]}" --hostname "$HOST" "${PORT_ARGS[@]}" --username "$BENCH_CAND_USER" --password "$BENCH_CAND_PASS" --statefilesdir "${TMP}/state_cand" "${PLUGIN_OPTS[@]}" --mode "$mode"; C_RES="$RES"; C_MSG="$MSG"
+    run_cmd ref  "health_${mode}" ${PLUGIN_RUN[@]+"${PLUGIN_RUN[@]}"} --hostname "$HOST" ${PORT_ARGS[@]+"${PORT_ARGS[@]}"} --username "$BENCH_REF_USER"  --password "$BENCH_REF_PASS"  --statefilesdir "${TMP}/state_ref" ${PLUGIN_OPTS[@]+"${PLUGIN_OPTS[@]}"} --mode "$mode"; R_RES="$RES"; R_MSG="$MSG"
+    run_cmd cand "health_${mode}" ${PLUGIN_RUN[@]+"${PLUGIN_RUN[@]}"} --hostname "$HOST" ${PORT_ARGS[@]+"${PORT_ARGS[@]}"} --username "$BENCH_CAND_USER" --password "$BENCH_CAND_PASS" --statefilesdir "${TMP}/state_cand" ${PLUGIN_OPTS[@]+"${PLUGIN_OPTS[@]}"} --mode "$mode"; C_RES="$RES"; C_MSG="$MSG"
     pair_done HEALTH "$mode"
 done
 

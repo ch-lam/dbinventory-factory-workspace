@@ -12,6 +12,7 @@ Le banc est **en lecture seule** : il ne crée rien, ne modifie rien, et ne touc
 
 ## Prérequis
 
+- **bash 4.2 ou plus** (`bash --version`).
 - **Les deux comptes existent sur l'instance.** `monitoring` est l'existant ; `chl_monitoring` se
   crée avec le script de #15, `setup/targets/mssql/MSSQL_create_chl_monitoring.sql` (voir
   `setup/targets/mssql/README.md`, branche `integration/mssql-14`). Sans lui, **toutes** les lignes
@@ -61,6 +62,8 @@ Le banc est **en lecture seule** : il ne crée rien, ne modifie rien, et ne touc
 
 Depuis la **racine du dépôt**, sur le serveur de collecte (là où se trouvent `sqlcmd`, le plugin et
 `setup/inventory/`). Chaque ligne se colle telle quelle ; remplacer `srv-test01,1433` par la cible.
+
+`integration/mssql-14` réunit les tickets #15 à #19 de l'épopée #14 ; après la fusion des MR dans `main`, lancer le banc depuis `main`.
 
 ```bash
 git fetch && git checkout integration/mssql-14

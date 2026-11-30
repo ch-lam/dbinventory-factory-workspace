@@ -142,6 +142,8 @@ Choix du responsable, repris du dépôt `dbinventory` :
 - **MR empilées** : une MR dont la base vient d'être mergée se re-cible sur `main`, sinon elle
   se merge dans une branche morte. C'est arrivé à la PR #42 de `dbinventory`.
 
+- **sqlcmd : `:setvar` l'emporte sur `-v`** (ordre du plus faible au plus fort : environnement, `-v`, `:setvar`). Un script SQLCMD qui pose une valeur par défaut avec `:setvar` ignore donc `-v` pour cette variable ; seules les variables sans `:setvar` (mot de passe) se passent de l'extérieur. Le dire dans le mode d'emploi (`setup/targets/mssql/README.md`).
+
 ## Outillage portable Windows et Linux : ne pas le réduire à Linux
 
 `database/dbinventory/migrate.sh`, `apex/dbinventory/bin/*.sh`, `fixtures/*.sh` et

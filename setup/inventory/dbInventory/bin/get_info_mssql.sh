@@ -29,7 +29,7 @@ while IFS=';' read -r env license server; do
     target="${host},${port}"
     log "Connexion : ${target} [${env}/${license}]"
 
-    status_check "${target}" || { log_err "${target}"; continue; }
+    status_check "${target}" || { log_err "${target}" "(contrôle de connexion)"; continue; }
 
     # Préfixes positionnels ajoutés à chaque ligne renvoyée par sqlcmd. Les tables
     # de collecte commencent toutes par collect_id + collect_target ; mssql_hosts et
@@ -42,37 +42,37 @@ while IFS=';' read -r env license server; do
 
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_getinstanceinfo.sql" \
         | sed "/^[[:space:]]*\$/! s/^/${prefix_scope}/" \
-        >> "${LIST_DIR}/mssql_hosts_temp.csv" || log_err "${target}"
+        >> "${LIST_DIR}/mssql_hosts_temp.csv" || log_err "${target}" "mssql_getinstanceinfo.sql"
 
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_getdbinfo.sql" \
         | sed "/^[[:space:]]*\$/! s/^/${prefix_scope}/" \
-        >> "${LIST_DIR}/mssql_databases_temp.csv" || log_err "${target}"
+        >> "${LIST_DIR}/mssql_databases_temp.csv" || log_err "${target}" "mssql_getdbinfo.sql"
 
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_getbackupinfo.sql" \
         | sed "/^[[:space:]]*\$/! s/^/${prefix}/" \
-        >> "${LIST_DIR}/mssql_backup_temp.csv" || log_err "${target}"
+        >> "${LIST_DIR}/mssql_backup_temp.csv" || log_err "${target}" "mssql_getbackupinfo.sql"
 
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_getfileinfo.sql" \
         | sed "/^[[:space:]]*\$/! s/^/${prefix}/" \
-        >> "${LIST_DIR}/mssql_files_temp.csv" || log_err "${target}"
+        >> "${LIST_DIR}/mssql_files_temp.csv" || log_err "${target}" "mssql_getfileinfo.sql"
 
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_getloginsinfo.sql" \
         | sed "/^[[:space:]]*\$/! s/^/${prefix}/" \
-        >> "${LIST_DIR}/mssql_logins_temp.csv" || log_err "${target}"
+        >> "${LIST_DIR}/mssql_logins_temp.csv" || log_err "${target}" "mssql_getloginsinfo.sql"
 
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_getuserinfo.sql" \
         | sed "/^[[:space:]]*\$/! s/^/${prefix}/" \
-        >> "${LIST_DIR}/mssql_users_temp.csv" || log_err "${target}"
+        >> "${LIST_DIR}/mssql_users_temp.csv" || log_err "${target}" "mssql_getuserinfo.sql"
 
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_loginwithoutperm.sql" \
         | sed "/^[[:space:]]*\$/! s/^/${prefix}/" \
-        >> "${LIST_DIR}/mssql_loginwoperm_temp.csv" || log_err "${target}"
-
-    sqlcmd_run "${target}" "${SQL_DIR}/mssql_validatelogin.sql" \
-        | sed "/^[[:space:]]*\$/! s/^/${prefix}/" \
-        >> "${LIST_DIR}/mssql_validatelogin_temp.csv" || log_err "${target}"
+        >> "${LIST_DIR}/mssql_loginwoperm_temp.csv" || log_err "${target}" "mssql_loginwithoutperm.sql"
 
 done < <(grep -v '^\s*#' "${LIST_FILE}" | grep -v '^\s*$' | sort -u)
+
+# mssql_validatelogin.sql (validation des logins Windows, sysadmin/securityadmin) n'est plus appelé
+# (#17) : le CSV reste produit, vide, pour que le chargement ne change pas.
+: > "${LIST_DIR}/mssql_validatelogin_temp.csv"
 
 # ── Finalisation ──────────────────────────────────────────────────────────────
 log "Finalisation..."

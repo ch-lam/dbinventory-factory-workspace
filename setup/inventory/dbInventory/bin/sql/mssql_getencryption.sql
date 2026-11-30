@@ -38,11 +38,20 @@ SELECT
  CHAR(34)+''NotFound''+CHAR(34)'
 EXEC sp_MSforeachdb @command2
 
-SELECT
- CHAR(34)+REPLACE(ISNULL(CONVERT(varchar(128),@@servername),'') COLLATE DATABASE_DEFAULT,CHAR(34),CHAR(34)+CHAR(34))+CHAR(34)+','+
- CHAR(34)+REPLACE(ISNULL(CONVERT(varchar(128),db.name),'') COLLATE DATABASE_DEFAULT,CHAR(34),CHAR(34)+CHAR(34))+CHAR(34)+','+
- CHAR(34)+REPLACE(ISNULL(CONVERT(varchar(60),dm.encryptor_type),'') COLLATE DATABASE_DEFAULT,CHAR(34),CHAR(34)+CHAR(34))+CHAR(34)+','+
- CHAR(34)+REPLACE(ISNULL(CONVERT(varchar(60),dm.key_algorithm),'') COLLATE DATABASE_DEFAULT,CHAR(34),CHAR(34)+CHAR(34))+CHAR(34)+','+
- CHAR(34)+REPLACE(ISNULL(CONVERT(varchar(20),dm.key_length),'') COLLATE DATABASE_DEFAULT,CHAR(34),CHAR(34)+CHAR(34))+CHAR(34)
+-- sys.dm_database_encryption_keys.encryptor_type n'existe qu'a partir de SQL Server
+-- 2012 (11.x). Avant, la colonne est remplacee par NULL (rendu '' par ISNULL, comme
+-- une valeur absente) : la requete ne peut plus lever Msg 207, que sqlcmd -b ferait
+-- remonter en erreur de collecte.
+DECLARE @ver varchar(32) = CONVERT(varchar(32), SERVERPROPERTY('ProductVersion'))
+DECLARE @encryptor_col varchar(30) =
+    CASE WHEN CONVERT(int, LEFT(@ver, CHARINDEX('.', @ver) - 1)) >= 11
+         THEN 'dm.encryptor_type' ELSE 'CONVERT(varchar(60), NULL)' END
+DECLARE @command3 nvarchar(max) = N'SELECT
+ CHAR(34)+REPLACE(ISNULL(CONVERT(varchar(128),@@servername),'''') COLLATE DATABASE_DEFAULT,CHAR(34),CHAR(34)+CHAR(34))+CHAR(34)+'',''+
+ CHAR(34)+REPLACE(ISNULL(CONVERT(varchar(128),db.name),'''') COLLATE DATABASE_DEFAULT,CHAR(34),CHAR(34)+CHAR(34))+CHAR(34)+'',''+
+ CHAR(34)+REPLACE(ISNULL(CONVERT(varchar(60),'+@encryptor_col+N'),'''') COLLATE DATABASE_DEFAULT,CHAR(34),CHAR(34)+CHAR(34))+CHAR(34)+'',''+
+ CHAR(34)+REPLACE(ISNULL(CONVERT(varchar(60),dm.key_algorithm),'''') COLLATE DATABASE_DEFAULT,CHAR(34),CHAR(34)+CHAR(34))+CHAR(34)+'',''+
+ CHAR(34)+REPLACE(ISNULL(CONVERT(varchar(20),dm.key_length),'''') COLLATE DATABASE_DEFAULT,CHAR(34),CHAR(34)+CHAR(34))+CHAR(34)
 FROM sys.databases db LEFT OUTER JOIN sys.dm_database_encryption_keys dm ON db.database_id = dm.database_id
-WHERE db.name not in ('master','tempdb','model','msdb') and db.is_encrypted=1;
+WHERE db.name not in (''master'',''tempdb'',''model'',''msdb'') and db.is_encrypted=1'
+EXEC sp_executesql @command3

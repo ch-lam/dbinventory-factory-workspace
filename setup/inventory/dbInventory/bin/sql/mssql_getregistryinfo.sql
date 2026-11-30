@@ -1,45 +1,34 @@
-DECLARE @getValue INT;
-EXEC master.sys.xp_instance_regread
-@rootkey = N'HKEY_LOCAL_MACHINE',
-@key = N'SOFTWARE\Microsoft\Microsoft SQL Server\MSSQLServer\SuperSocketNetLib',
-@value_name = N'HideInstance',
-@value = @getValue OUTPUT;
+-- Valeurs du registre de l'instance interrogee, lues dans sys.dm_server_registry
+-- (droit VIEW SERVER STATE, pas de sysadmin). La vue ne renvoie que les cles de
+-- l'instance courante ; on filtre en plus sur le chemin complet de chaque valeur,
+-- pour ne pas prendre une valeur homonyme (TcpPort d'une IP precise, par exemple).
+-- Valeur absente : Hide Instance, ForceEncryption et TCP Port rendent '' (jamais 0,
+-- qui voudrait dire "non cache" / "non force") ; NumErrorlogFiles rend -1.
 SELECT
  '"'+REPLACE(ISNULL(CONVERT(varchar(128),@@Servername),'') COLLATE DATABASE_DEFAULT,'"','""')+'"'+','+
  '"'+'Hide Instance'+'"'+','+
- '"'+REPLACE(ISNULL(CONVERT(varchar(20),@getValue),'') COLLATE DATABASE_DEFAULT,'"','""')+'"';
+ '"'+REPLACE(ISNULL((SELECT MAX(CONVERT(varchar(20),value_data)) FROM sys.dm_server_registry
+   WHERE registry_key LIKE N'HKLM\Software\Microsoft\Microsoft SQL Server\MSSQL%\MSSQLServer\SuperSocketNetLib'
+     AND value_name = N'HideInstance'),'') COLLATE DATABASE_DEFAULT,'"','""')+'"';
 GO
-DECLARE @getValue INT;
-EXEC master.sys.xp_instance_regread
-@rootkey = N'HKEY_LOCAL_MACHINE',
-@key = N'SOFTWARE\Microsoft\Microsoft SQL Server\MSSQLServer\SuperSocketNetLib',
-@value_name = N'ForceEncryption',
-@value = @getValue OUTPUT;
 SELECT
  '"'+REPLACE(ISNULL(CONVERT(varchar(128),@@Servername),'') COLLATE DATABASE_DEFAULT,'"','""')+'"'+','+
  '"'+'ForceEncryption'+'"'+','+
- '"'+REPLACE(ISNULL(CONVERT(varchar(20),@getValue),'') COLLATE DATABASE_DEFAULT,'"','""')+'"';
+ '"'+REPLACE(ISNULL((SELECT MAX(CONVERT(varchar(20),value_data)) FROM sys.dm_server_registry
+   WHERE registry_key LIKE N'HKLM\Software\Microsoft\Microsoft SQL Server\MSSQL%\MSSQLServer\SuperSocketNetLib'
+     AND value_name = N'ForceEncryption'),'') COLLATE DATABASE_DEFAULT,'"','""')+'"';
 GO
-DECLARE @value nvarchar(256);
-EXECUTE master.dbo.xp_instance_regread
-N'HKEY_LOCAL_MACHINE',
-N'SOFTWARE\Microsoft\Microsoft SQL Server\MSSQLServer\SuperSocketNetLib\Tcp\IPAll',
-N'TcpPort',
-@value OUTPUT,
-N'no_output';
 SELECT
  '"'+REPLACE(ISNULL(CONVERT(varchar(128),@@Servername),'') COLLATE DATABASE_DEFAULT,'"','""')+'"'+','+
  '"'+'TCP Port'+'"'+','+
- '"'+REPLACE(ISNULL(CONVERT(varchar(256),@value),'') COLLATE DATABASE_DEFAULT,'"','""')+'"'
+ '"'+REPLACE(ISNULL((SELECT MAX(CONVERT(varchar(256),value_data)) FROM sys.dm_server_registry
+   WHERE registry_key LIKE N'HKLM\Software\Microsoft\Microsoft SQL Server\MSSQL%\MSSQLServer\SuperSocketNetLib\Tcp\IPAll'
+     AND value_name = N'TcpPort'),'') COLLATE DATABASE_DEFAULT,'"','""')+'"';
 GO
-DECLARE @NumErrorLogs int;
-EXEC master.sys.xp_instance_regread
-N'HKEY_LOCAL_MACHINE',
-N'Software\Microsoft\MSSQLServer\MSSQLServer',
-N'NumErrorLogs',
-@NumErrorLogs OUTPUT;
 SELECT
  '"'+REPLACE(ISNULL(CONVERT(varchar(128),@@Servername),'') COLLATE DATABASE_DEFAULT,'"','""')+'"'+','+
  '"'+'NumErrorlogFiles'+'"'+','+
- '"'+REPLACE(CONVERT(varchar(20),ISNULL(@NumErrorLogs, -1)),'"','""')+'"';
+ '"'+REPLACE(CONVERT(varchar(20),ISNULL((SELECT MAX(CONVERT(int,value_data)) FROM sys.dm_server_registry
+   WHERE registry_key LIKE N'HKLM\Software\Microsoft\Microsoft SQL Server\MSSQL%\MSSQLServer'
+     AND value_name = N'NumErrorLogs'), -1)),'"','""')+'"';
 GO

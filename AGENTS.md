@@ -144,6 +144,21 @@ Choix du responsable, repris du dépôt `dbinventory` :
 
 - **sqlcmd : `:setvar` l'emporte sur `-v`** (ordre du plus faible au plus fort : environnement, `-v`, `:setvar`). Un script SQLCMD qui pose une valeur par défaut avec `:setvar` ignore donc `-v` pour cette variable ; seules les variables sans `:setvar` (mot de passe) se passent de l'extérieur. Le dire dans le mode d'emploi (`setup/targets/mssql/README.md`).
 
+- **Collecte MSSQL sans `sysadmin` (#17)** : le registre se lit par `sys.dm_server_registry` (filtre sur le
+  chemin complet `...\\MSSQL%\\MSSQLServer[\\SuperSocketNetLib[\\Tcp\\IPAll]]`, jamais sur le seul `value_name`)
+  et le compte de service par `sys.dm_server_services` (ligne `sqlservr.exe`, pas l'Agent) ; plus de
+  `xp_instance_regread`. Une valeur absente reste vide (`NumErrorlogFiles` : `-1`, `AuditLevel` : NULL), jamais `0`,
+  qui voudrait dire « non caché » ou « aucun audit » pour le scoring. `sp_validatelogins` n'est plus appelé :
+  `mssql_validatelogin.csv` est produit vide.
+
+- **Collecte MSSQL : erreurs de `sqlcmd` (#16)** : `sqlcmd_run` passe `-b -r1` et le mot de passe par
+  `SQLCMDPASSWORD` (jamais `-P`, jamais `set -x`) ; le stderr va dans `bin/logs/get_info_mssql*_<date>.log`.
+  Un `grep -v` dans un tuyau rend 1 quand rien ne passe (sortie vide) : avec `set -o pipefail`, c'est une
+  fausse erreur. Utiliser `drop_lines` (get_info_mssql_common.sh), pas `grep -v`. Un `.sql` ne doit pas
+  pouvoir lever d'erreur « normale » (version ancienne) : avec `-b` elle devient une alerte ; tester la
+  version dans la requête. `setup/inventory/dbInventory/test/test_get_info_mssql.sh` (faux `sqlcmd`, sans
+  SQL Server) le prouve ; `--capture` ne refait les CSV de référence qu'avec un format changé volontairement.
+
 ## Outillage portable Windows et Linux : ne pas le réduire à Linux
 
 `database/dbinventory/migrate.sh`, `apex/dbinventory/bin/*.sh`, `fixtures/*.sh` et

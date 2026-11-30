@@ -4,43 +4,96 @@
 # À sourcer, ne pas exécuter directement.
 # =============================================================================
 
-MONITORING_USER="monitoring"
 MAIL_TO="lambert.christophe@chl.lu"   # à adapter : équipe en charge des serveurs Windows/MSSQL
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Mot de passe du compte de collecte : MONITORING_MSSQL_PASS, lu dans le .env
-# (voir _dbinventory_env.sh et ../.env.example). Jamais dans le dépôt.
+# Compte de collecte : MONITORING_MSSQL_USER (défaut monitoring) et son mot de
+# passe MONITORING_MSSQL_PASS, lus dans le .env (voir _dbinventory_env.sh et
+# ../.env.example). Jamais dans le dépôt.
 source "${SCRIPT_DIR}/_dbinventory_env.sh"
 dbinv_monitoring_pass mssql
+MONITORING_USER="${MONITORING_MSSQL_USER:-monitoring}"
 
 LIST_DIR="${SCRIPT_DIR}/../collect"
 LIST_FILE="${SCRIPT_DIR}/../collect/mssql_database_lists.lst"
 SQL_DIR="${SCRIPT_DIR}/sql"
+
+# Journal de la collecte : tout ce que sqlcmd écrit sur stderr, un fichier par
+# exécution (comme les load_mssql_*.log). SQLCMD_LAST_ERR garde la première ligne
+# du dernier message d'erreur, pour log_err : un fichier, parce que sqlcmd_run
+# tourne dans un tuyau, donc dans un sous-shell qui ne peut rien rendre au parent.
+LOG_DIR="${SCRIPT_DIR}/logs"
+mkdir -p "${LOG_DIR}"
+SQLCMD_LOG="${LOG_DIR}/$(basename "$0" .sh)_$(date '+%Y%m%d_%H%M%S').log"
+SQLCMD_LAST_ERR="$(mktemp)"
+trap 'rm -f "${SQLCMD_LAST_ERR}"' EXIT
 
 collect_id="COLL_ID_$(date +%Y%m%d)"
 echo "Starting collect : $collect_id"
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 log()     { printf '[%s] %s\n' "$(date '+%H:%M:%S')" "$*"; }
-log_err() { log "ERROR: $*" >&2; printf '%s\n' "$*" >> "${LIST_DIR}/error_db.lst"; }
+log_err() {
+    # log_err "message"                   : anomalie sans sqlcmd (ligne de périmètre mal formée)
+    # log_err "hote,port" script.sql      : échec de sqlcmd ; le message vient de sqlcmd_run
+    local line="$1" msg
+    if [[ $# -ge 2 ]]; then
+        msg="$(cat "${SQLCMD_LAST_ERR}" 2>/dev/null)"
+        line="$1 | $2 | ${msg:-échec sans message (voir ${SQLCMD_LOG})}"
+    fi
+    log "ERROR: ${line}" >&2
+    printf '%s\n' "${line}" >> "${LIST_DIR}/error_db.lst"
+}
+
+# Lance sqlcmd. Le mot de passe passe par SQLCMDPASSWORD, posée pour cette seule
+# commande : jamais en argument (visible dans ps), jamais exportée.
+#   -b  une erreur SQL donne un code retour non nul
+#   -r1 les messages d'erreur vont sur stderr, jamais dans les données (CSV)
+# Le stderr est ajouté au journal de la collecte ; s'il y a échec, sa première
+# ligne non vide est gardée pour log_err. Ne jamais mettre set -x ici : il
+# afficherait le mot de passe.
+# Usage : sqlcmd_run_raw sqlcmd_args... ; code retour de sqlcmd
+sqlcmd_run_raw() {
+    local label="$1" rc=0 errf; shift
+    errf="$(mktemp)"
+    : > "${SQLCMD_LAST_ERR}"
+    SQLCMDPASSWORD="${MONITORING_PASS}" sqlcmd -U "${MONITORING_USER}" -C -b -r1 "$@" 2> "${errf}" || rc=$?
+    if [[ -s "${errf}" ]]; then
+        { printf -- '--- %s rc=%s\n' "${label}" "${rc}"; cat "${errf}"; } >> "${SQLCMD_LOG}"
+    fi
+    if ((rc != 0)); then
+        grep -m1 -v '^[[:space:]]*$' "${errf}" > "${SQLCMD_LAST_ERR}" || true
+    fi
+    rm -f "${errf}"
+    return "${rc}"
+}
 
 # Exécute un fichier SQL contre une instance MSSQL cible.
 # Usage : sqlcmd_run "host,port" sql_file
 sqlcmd_run() {
     local target="$1" sql_file="$2"
-    sqlcmd -U "${MONITORING_USER}" -S "${target}" -P "${MONITORING_PASS}" -C \
-           -i "${sql_file}" -h-1 -W -w 999 -s"," 2>/dev/null
+    sqlcmd_run_raw "${target} $(basename "${sql_file}")" -S "${target}" \
+           -i "${sql_file}" -h-1 -W -w 999 -s","
 }
 
-# Vérifie la disponibilité d'une instance.
-# Retourne 0 si accessible, non-zero sinon.
+# Vérifie la disponibilité d'une instance : sqlcmd rend 0 ET la requête de
+# contrôle a répondu (une ligne non vide, le nom du serveur).
+# Retourne 0 si accessible, non-zero sinon (message dans SQLCMD_LAST_ERR).
 status_check() {
-    local target="$1"
-    sqlcmd -U "${MONITORING_USER}" -S "${target}" -P "${MONITORING_PASS}" -C \
-           -Q "SET NOCOUNT ON; SELECT @@SERVERNAME;" -h-1 -W 2>/dev/null \
-        | grep -qv '^\s*$'
+    local target="$1" out
+    out="$(sqlcmd_run_raw "${target} status_check" -S "${target}" \
+               -Q "SET NOCOUNT ON; SELECT @@SERVERNAME;" -h-1 -W)" || return 1
+    if ! grep -q '[^[:space:]]' <<< "${out}"; then
+        echo "aucune réponse à la requête de contrôle" > "${SQLCMD_LAST_ERR}"
+        return 1
+    fi
 }
+
+# grep -v pour un tuyau : rend 0 même quand rien ne passe le filtre (grep rend 1
+# sur une sortie vide, ce que set -o pipefail prendrait pour un échec de sqlcmd).
+# Seule une vraie erreur de grep (code 2) échoue.
+drop_lines() { grep -v "$@" || [[ $? -eq 1 ]]; }
 
 # Trie, déduplique, filtre les artefacts sqlcmd, normalise les séparateurs de path.
 # Usage : finalize_lst src_temp.csv dst.lst

@@ -22,14 +22,34 @@ Le script affiche en tête les valeurs retenues : les lire avant de croire à un
 donnent `LoginName` et `Apply`. Ajouter **dans l'éditeur, sans enregistrer le fichier**, une ligne
 `:setvar LoginPassword "…"` avant le premier lot. Exécuter.
 
-**sqlcmd** :
+**sqlcmd** : dans le script, `:setvar` l'emporte **toujours** sur `-v` (ordre du plus faible au plus
+fort : variable d'environnement, `-v`, `:setvar`). Avec sqlcmd, `-v` ne change donc ni `Apply` ni
+`LoginName` ; seul `LoginPassword`, qui n'a pas de `:setvar`, se passe de l'extérieur. Pour ne pas le
+laisser dans l'historique du shell ni dans la liste des processus, le mettre dans une variable
+d'environnement de la session (sqlcmd la lit), plutôt que dans `-v` :
 
 ```
-sqlcmd -S <instance> -E -b -i MSSQL_create_chl_monitoring.sql -v Apply=0 LoginPassword="<mot de passe>"
+set LoginPassword=<mot de passe>          (Windows ; Linux : export LoginPassword='<mot de passe>')
 ```
 
-Compte exécutant : `sysadmin`. Si `-v` ne change pas la valeur affichée en tête, c'est que les lignes
-`:setvar` l'écrasent : les modifier dans le fichier (ne jamais y écrire le mot de passe).
+Pour changer `Apply` ou `LoginName`, modifier les deux lignes `:setvar` dans **une copie locale**
+du fichier, qu'on ne commite jamais, puis lancer cette copie :
+
+```
+# 1. simulation (fichier tel quel : Apply 0, chl_monitoring) ; LoginPassword peut être factice
+sqlcmd -S <instance> -E -b -i MSSQL_create_chl_monitoring.sql
+
+# 2. application : copie locale avec ":setvar Apply 1"
+sqlcmd -S <instance> -E -b -i chl_monitoring_apply.sql
+
+# 3. comparaison avec l'ancien compte : copie locale avec ":setvar LoginName monitoring" (Apply reste 0)
+sqlcmd -S <instance> -E -b -i chl_monitoring_compare.sql
+```
+
+Avec `-v Apply=1` sur le fichier tel quel, le script reste en simulation : l'en-tête affiche les valeurs
+retenues, les lire. Une apostrophe dans le mot de passe donne une erreur de syntaxe : rien ne s'exécute.
+
+Compte exécutant : `sysadmin`. Ne jamais écrire le mot de passe dans le fichier.
 
 ## Rejouable
 

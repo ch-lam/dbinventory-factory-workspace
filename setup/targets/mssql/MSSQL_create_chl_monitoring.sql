@@ -27,8 +27,9 @@
 ** Tout ce qui n'existe pas en 2008 R2 n'est qu'un texte dans une chaine (SQL dynamique).
 */
 
--- Valeurs par defaut : avec sqlcmd, verifier l'en-tete affiche (une valeur de -v peut etre
--- ecrasee par ces lignes ; dans ce cas, modifier ces lignes).
+-- Valeurs par defaut. :setvar l'emporte TOUJOURS sur sqlcmd -v : avec sqlcmd, -v ne change ni
+-- Apply ni LoginName. Pour Apply=1 ou un autre LoginName, modifier ces deux lignes dans une copie
+-- locale, jamais commitee. LoginPassword, lui, n'est pas ici : -v ou variable d'environnement.
 :setvar LoginName chl_monitoring
 :setvar Apply 0
 :on error exit

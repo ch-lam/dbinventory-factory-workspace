@@ -76,6 +76,10 @@ fi
 check "critère 1 : sorties 0 et aucune erreur signalée" \
     test "${rc_infra}${rc_sec}" = 00 -a ! -s "${T}/err_infra" -a ! -s "${T}/err_sec"
 check "critère 1 : 20 CSV identiques octet pour octet à la référence" same_as_expected
+check "#17 : mssql_validatelogin.csv est produit, vide, et sqlcmd n'a jamais lancé mssql_validatelogin.sql" \
+    bash -c "test -f ${T}/collect/mssql_validatelogin.csv -a ! -s ${T}/collect/mssql_validatelogin.csv && ! grep -q mssql_validatelogin ${T}/trace"
+check "#17 : plus de xp_instance_regread ni de sp_validatelogins dans les scripts appelés" \
+    bash -c "! grep -rniE 'xp_instance_regread|sp_validatelogins' ${T}/bin/get_info_mssql*.sh \$(cd ${T}/bin; grep -ho 'mssql_[a-z]*\.sql' get_info_mssql*.sh | sort -u | sed 's|^|${T}/bin/sql/|' | grep -v mssql_validatelogin.sql)"
 
 echo "== Scénario 2 : une erreur SQL sur un seul script (permission refusée)"
 prepare

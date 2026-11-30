@@ -40,8 +40,6 @@ while IFS=';' read -r env license server; do
         >> "${LIST_DIR}/mssql_security_configoptions_temp.csv" || log_err "${target}" "mssql_getconfigoptions.sql"
 
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_getregistryinfo.sql" \
-        | drop_lines "The system cannot find the file specified" \
-        | drop_lines "introuvable" \
         | sed '/^[[:space:]]*$/! s/^/"'"${collect_id}"'","'"${host}"'",/' \
         >> "${LIST_DIR}/mssql_security_registryinfo_temp.csv" || log_err "${target}" "mssql_getregistryinfo.sql"
 

@@ -1,3 +1,7 @@
+-- Le compte de service est lu dans sys.dm_server_services (VIEW SERVER STATE), ligne du
+-- moteur de l'instance interrogee (sqlservr.exe), pas celle de l'Agent : plus de
+-- lecture du registre par procedure etendue, donc plus besoin de sysadmin, et valable pour une instance nommee.
+--
 -- NB : ce script est le plus fragile du lot (SQL dynamique multi-niveaux
 -- avec SERVERPROPERTY, sous-requetes et parametre OUTPUT @ServiceAccount).
 -- ATTENTION : le placeholder ''','',' present dans la branche SQL2008/legacy
@@ -38,12 +42,8 @@ BEGIN
 IF ( @ver = '10' )
 (         select  @sqlstmt = '
       DECLARE @ServiceAccount varchar(100)
-EXECUTE master.dbo.xp_instance_regread
-            N''HKEY_LOCAL_MACHINE'',
-            N''SYSTEM\CurrentControlSet\Services\MSSQLSERVER'',
-            N''ObjectName'',
-            @ServiceAccount OUTPUT,
-            N''no_output''
+SELECT TOP 1 @ServiceAccount = service_account FROM sys.dm_server_services
+            WHERE filename LIKE ''%sqlservr.exe%'' OR servicename LIKE ''SQL Server (%''
           select
           CHAR(34)+REPLACE(ISNULL(CONVERT(varchar(128),SERVERPROPERTY(''ServerName'')),'''') COLLATE DATABASE_DEFAULT,CHAR(34),CHAR(34)+CHAR(34))+CHAR(34)+'',''+
           CHAR(34)+REPLACE(ISNULL(CONVERT(varchar(60),SERVERPROPERTY(''Edition'')),'''') COLLATE DATABASE_DEFAULT,CHAR(34),CHAR(34)+CHAR(34))+CHAR(34)+'',''+
@@ -67,12 +67,8 @@ EXECUTE master.dbo.xp_instance_regread
 ELSE
 (         select @sqlstmt = '
             DECLARE @ServiceAccount varchar(100)
-EXECUTE master.dbo.xp_instance_regread
-            N''HKEY_LOCAL_MACHINE'',
-            N''SYSTEM\CurrentControlSet\Services\MSSQLSERVER'',
-            N''ObjectName'',
-            @ServiceAccount OUTPUT,
-            N''no_output''
+SELECT TOP 1 @ServiceAccount = service_account FROM sys.dm_server_services
+            WHERE filename LIKE ''%sqlservr.exe%'' OR servicename LIKE ''SQL Server (%''
           select
           CHAR(34)+REPLACE(ISNULL(CONVERT(varchar(128),SERVERPROPERTY(''ServerName'')),'''') COLLATE DATABASE_DEFAULT,CHAR(34),CHAR(34)+CHAR(34))+CHAR(34)+'',''+
           CHAR(34)+REPLACE(ISNULL(CONVERT(varchar(60),SERVERPROPERTY(''Edition'')),'''') COLLATE DATABASE_DEFAULT,CHAR(34),CHAR(34)+CHAR(34))+CHAR(34)+'',''+
@@ -99,12 +95,8 @@ ELSE
 BEGIN
 select  @sqlstmt = '
       DECLARE @ServiceAccount varchar(100)
-EXECUTE master.dbo.xp_instance_regread
-            N''HKEY_LOCAL_MACHINE'',
-            N''SYSTEM\CurrentControlSet\Services\MSSQLSERVER'',
-            N''ObjectName'',
-            @ServiceAccount OUTPUT,
-            N''no_output''
+SELECT TOP 1 @ServiceAccount = service_account FROM sys.dm_server_services
+            WHERE filename LIKE ''%sqlservr.exe%'' OR servicename LIKE ''SQL Server (%''
           select
           CHAR(34)+REPLACE(ISNULL(CONVERT(varchar(128),SERVERPROPERTY(''ServerName'')),'''') COLLATE DATABASE_DEFAULT,CHAR(34),CHAR(34)+CHAR(34))+CHAR(34)+'',''+
           CHAR(34)+REPLACE(ISNULL(CONVERT(varchar(60),SERVERPROPERTY(''Edition'')),'''') COLLATE DATABASE_DEFAULT,CHAR(34),CHAR(34)+CHAR(34))+CHAR(34)+'',''+

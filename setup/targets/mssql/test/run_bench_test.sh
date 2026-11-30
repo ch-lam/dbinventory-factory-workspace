@@ -90,5 +90,8 @@ else
     check "code 2 et message avec le dossier cherché" "$([ "$(cat "${W}/s10.rc")" = 2 ] && grep -q "pas-de-tools" "${W}/s10.out"; echo $?)"
 fi
 
+echo "Scénario 11 : aucune expansion de tableau sans la forme sûre pour bash 4.2"
+check "chaque \${T[@]} du banc est de la forme \${T[@]+...}" "$(grep -qE '(^|[^+])"\$\{[A-Za-z_]+\[@\]\}"' "$BENCH"; [ $? -ne 0 ]; echo $?)"
+
 if [ $fail -eq 0 ]; then echo "TEST OK"; else echo "TEST EN ÉCHEC"; fi
 exit $fail

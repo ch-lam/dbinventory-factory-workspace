@@ -134,6 +134,11 @@ Choix du responsable, repris du dépôt `dbinventory` :
   grises, repris de `.dbinv-kgh`) et `.t-Region-body` (marges). Le modèle `@/standard` n'offre
   pas ce style par option. **À revoir à chaque montée de version d'APEX** : si elles changent, les
   panneaux reviennent au style du thème sans erreur.
+- **Comptes de collecte MSSQL (#18)** : `MSSQL_COLLECT_ACCOUNT_NOT_SYSADMIN` juge `monitoring` et
+  `chl_monitoring` (noms fixes) ; seul `sa` reste exempté des règles de logins. `mssql_security_logins` peut
+  porter deux lignes par login (`sysadmin membership` et `CONTROL SERVER`) : la règle regroupe par
+  instance et login. Dans les fixtures, ces cas se choisissent par le rang de l'instance, jamais par le
+  tirage aléatoire (un tirage de plus décale toute la référence).
 - **MR empilées** : une MR dont la base vient d'être mergée se re-cible sur `main`, sinon elle
   se merge dans une branche morte. C'est arrivé à la PR #42 de `dbinventory`.
 - **Collecte sécurité Oracle : droits de `MONITORING` (non-CDB) et de `C##MONITORING` (CDB)** :

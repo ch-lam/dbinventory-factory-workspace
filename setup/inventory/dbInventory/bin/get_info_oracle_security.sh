@@ -22,13 +22,13 @@ rm -f "${LIST_DIR}/error_db.lst"
 # erreur est relancée et remonte, elle, dans error_db.lst.
 # Usage : read_probe <dsn> "<ordre SQL de lecture>" [ordre ALTER SESSION]
 # Rend 0 si lisible ; 1 si le droit manque (PROBE_USER = compte connecté) ;
-# 2 si la sonde n'a rien rendu (connexion en erreur, déjà consignée par sql_run).
+# 2 si la sonde n'a rien rendu (read_ok le consigne).
 PROBE_USER=""
 read_probe() {
     local dsn=$1 stmt=$2 pre=${3:-} out
     out=$(sql_run "${dsn}" <<SQL | grep '^PROBE:' | head -1 || true
-SET SERVEROUTPUT ON
 ${pre}
+SET SERVEROUTPUT ON
 DECLARE
   n NUMBER;
 BEGIN
@@ -59,6 +59,8 @@ read_ok() {
     read_probe "${dsn}" "${stmt}" "${pre}" || rc=$?
     if (( rc == 1 )); then
         log_err "${dsn##*/} : droit manquant sur ${obj} — GRANT SELECT ON ${obj} TO ${PROBE_USER}${extra}"
+    elif (( rc == 2 )); then
+        log_err "${dsn##*/} : sonde de lecture sans réponse sur ${obj}${extra}"
     fi
     return "${rc}"
 }

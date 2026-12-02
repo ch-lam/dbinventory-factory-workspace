@@ -697,20 +697,30 @@ begin
       l_audit  pls_integer;
       l_recent pls_integer;
       l_old    pls_integer;
+      l_nomode pls_integer;
    begin
       select max(snapshot_date) into l_snap
         from fact_control_finding where rule_code like 'ORACLE_NETWORK%';
-      select count(distinct db_name) into l_audit
-        from oracle_sec_net_enc_audit where record_type = 'AUDIT';
+      -- Attendu : base portant la table et non mesuree REQUIRED, ou mesuree
+      -- NOT_REQUIRED (avec ou sans table). La mesure prime sur la table.
+      select count(*) into l_audit
+        from ( select distinct i.db_name
+                 from ( select db_name from oracle_sec_net_enc_audit where record_type = 'AUDIT'
+                        union
+                        select db_name from oracle_sec_net_enc_audit
+                         where record_type = 'MODE' and username = 'NOT_REQUIRED' ) i
+                where not exists ( select 1 from oracle_sec_net_enc_audit m
+                                    where m.db_name = i.db_name and m.record_type = 'MODE'
+                                      and m.username = 'REQUIRED' ) );
       select count(*) into l_n
         from fact_control_finding
        where rule_code = 'ORACLE_NETWORK_ENCRYPTION_REQUIRED'
          and is_compliant = 0 and snapshot_date = l_snap;
       if l_audit > 0 and l_n = l_audit then
-         ok('chiffrement reseau : ' || l_audit || ' base(s) en REQUESTED, toutes en ecart');
+         ok('chiffrement reseau : ' || l_audit || ' base(s) hors REQUIRED (table ou mesure), toutes en ecart');
       else
-         fail('chiffrement reseau : table de suivi = ecart sur le mode',
-              l_n || ' ecart(s) pour ' || l_audit || ' base(s) portant la table');
+         fail('chiffrement reseau : mode REQUIRED (mesure prime sur la table)',
+              l_n || ' ecart(s) pour ' || l_audit || ' base(s) attendue(s) en ecart');
       end if;
 
       -- 33. Chiffrement réseau : seuls les clients des 30 jours avant le
@@ -725,10 +735,17 @@ begin
         from oracle_sec_net_enc_audit
        where record_type = 'CLIENT'
          and to_date(last_seen, 'YYYY-MM-DD HH24:MI:SS') < l_snap - 30;
+      -- S'y ajoute une ligne '*' par base mesuree NOT_REQUIRED sans table d'audit.
+      select count(distinct db_name) into l_nomode
+        from oracle_sec_net_enc_audit m
+       where record_type = 'MODE' and username = 'NOT_REQUIRED'
+         and not exists ( select 1 from oracle_sec_net_enc_audit a
+                           where a.db_name = m.db_name and a.record_type = 'AUDIT' );
       select count(*) into l_n
         from fact_control_finding
        where rule_code = 'ORACLE_NETWORK_UNENCRYPTED_CLIENT'
          and is_compliant = 0 and snapshot_date = l_snap;
+      l_n := l_n - l_nomode;
       if l_old > 0 and l_recent > 0 and l_n = l_recent then
          ok('chiffrement reseau : ' || l_recent || ' client(s) recent(s) en ecart, '
             || l_old || ' ancien(s) ignore(s)');

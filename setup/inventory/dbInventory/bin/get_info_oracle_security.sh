@@ -14,6 +14,10 @@ init_temps sec_parameter sec_network_enc sec_profile sec_default_profile \
            sec_tablespace sec_audit sec_net_enc_audit
 rm -f "${LIST_DIR}/error_db.lst"
 
+# Dossier TNS_ADMIN dédié à la mesure du chiffrement réseau (client REJECTED).
+net_probe_dir_init
+trap 'rm -rf "${NET_PROBE_DIR}"' EXIT
+
 # ── Droit de lecture ──────────────────────────────────────────────────────────
 # Tente la lecture en SQL dynamique et intercepte ORA-00942 (objet absent ou non
 # visible) et ORA-01031 : la méthode tient aussi sous SELECT ANY DICTIONARY, où
@@ -169,6 +173,27 @@ SPOOL OFF
 SQL
         fi
     done <<< "${enc_audit_cons}"
+
+    # ── Mode de chiffrement réseau, mesuré (client REJECTED) ──────────────────
+    # Le mode du serveur n'est lisible d'aucune vue : on le déduit d'une seconde
+    # connexion dont le client refuse le chiffrement (voir net_mode_probe). Le
+    # résultat est une ligne MODE du CSV du suivi des clients non chiffrés, pour
+    # ne pas créer de table de staging : le CSV a dix colonnes, et le mode loge
+    # dans `username`, la première colonne libre. pdb_name vaut NON CONTAINER ou
+    # CDB. Le db_name est celui des autres lignes (v$database.name).
+    net_db_name=$(sql_run "${db}" <<'SQL' | grep '^DBNAME:' | head -1 | cut -c8- || true
+SELECT 'DBNAME:'||name FROM v$database;
+SQL
+)
+    if [[ -n "${net_db_name}" ]]; then
+        net_mode=$(net_mode_probe "${db}")
+        net_scope=$([[ "${IS_CDB}" == "YES" ]] && echo "CDB" || echo "NON CONTAINER")
+        printf '"%s","%s","MODE","%s","","","","","",""\n' \
+            "${net_db_name}" "${net_scope}" "${net_mode}" >> "${LIST_DIR}/sec_net_enc_audit_temp.csv"
+        log "  chiffrement réseau mesuré : ${net_mode}"
+    else
+        log_err "${db##*/} : mode de chiffrement réseau non mesuré (nom de base illisible)"
+    fi
 
     # ── Profils ───────────────────────────────────────────────────────────────
     if [[ "${IS_CDB}" == "YES" ]]; then

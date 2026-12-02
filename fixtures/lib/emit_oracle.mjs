@@ -462,6 +462,28 @@ export function emitOracle (ctx) {
       if (i === 1) { netAudit.push(client(db, pdb, 0, 25)); netAudit.push(client(db, pdb, 40, 80)); }
       if (i === 2) for (let k = 0; k < 2; k++) netAudit.push(client(db, pdb, 40, 80));
    });
+
+   // Mode mesuré par la collecte (lignes MODE : le mode est dans la colonne
+   // username, pdb_name vaut NON CONTAINER ou CDB). Les cas du tableau de #21 se
+   // choisissent par le RANG, jamais par tirage : un tirage de plus décalerait
+   // tout le flux. Les quatre bases au suivi gardent leur rang d'échantillon ;
+   // les autres cas se prennent dans l'ordre de la liste, hors ces quatre-là.
+   //   suivi[0]  NOT_REQUIRED + table  | suivi[1] REQUIRED + table
+   //   suivi[2], suivi[3] : aucune ligne MODE (non mesuré + table)
+   //   reste[0]  REQUIRED, sans table  | reste[1] NOT_REQUIRED, sans table
+   //   reste[2]  UNKNOWN (mesure en échec, compte comme non mesuré)
+   //   reste[3…] aucune ligne MODE (non mesuré, sans table)
+   const modeRow = (db, mode) => ({
+      collect_id: cid, db_name: db.dbName,
+      pdb_name: db.dbEntities[0].pdbName === 'NON CONTAINER' ? 'NON CONTAINER' : 'CDB',
+      record_type: 'MODE', username: mode
+   });
+   const netRest = dbs.filter(db => !netAuditDbs.includes(db));
+   netAudit.push(modeRow(netAuditDbs[0], 'NOT_REQUIRED'));
+   netAudit.push(modeRow(netAuditDbs[1], 'REQUIRED'));
+   netAudit.push(modeRow(netRest[0], 'REQUIRED'));
+   netAudit.push(modeRow(netRest[1], 'NOT_REQUIRED'));
+   netAudit.push(modeRow(netRest[2], 'UNKNOWN'));
    writeCsv(outDir, 'oracle_sec_net_enc_audit', netAudit);
 
    // ------------------------------------------------------------- SYS.USER$MIG

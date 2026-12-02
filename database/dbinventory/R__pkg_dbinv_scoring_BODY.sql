@@ -331,6 +331,18 @@ create or replace package body pkg_dbinv_scoring as
              where record_type = 'AUDIT'
              group by db_name
          ),
+         -- Network encryption mode measured by the collect: a second connection
+         -- with a REJECTED client (MODE rows; the mode sits in the username
+         -- column). REQUIRED = the server refused (ORA-12660), NOT_REQUIRED = it
+         -- accepted. UNKNOWN (measure failed) is left out: it counts as not
+         -- measured, like a database with no MODE row.
+         net_mode as (
+            select db_name, min(username) enc_mode
+              from oracle_sec_net_enc_audit
+             where record_type = 'MODE'
+               and username in ('REQUIRED', 'NOT_REQUIRED')
+             group by db_name
+         ),
          -- Their unencrypted clients seen in the 30 days before the snapshot --
          -- counted from the snapshot date, not from today, so a replayed snapshot
          -- keeps its verdicts. The audit table also keys on the OS user; it is
@@ -643,13 +655,24 @@ create or replace package body pkg_dbinv_scoring as
             -- The audit table only exists on a database left in REQUESTED: its
             -- presence is the deviation, whatever it holds. A derogation is
             -- what documents why the database cannot go to REQUIRED.
+            -- The measure wins over the table when it exists; without it the
+            -- table presence means REQUESTED.
             select 'ORACLE_NETWORK_ENCRYPTION_REQUIRED', wi.db_name, cast(null as varchar2(200 char)), '*',
-                   case when na.db_name is null then 1 else 0 end,
-                   case when na.db_name is null then 'no unencrypted-client audit table'
+                   case when nm.enc_mode = 'REQUIRED' then 1
+                        when nm.enc_mode = 'NOT_REQUIRED' then 0
+                        when na.db_name is null then 1
+                        else 0 end,
+                   case when nm.enc_mode = 'REQUIRED' and na.db_name is null
+                             then 'REQUIRED (measured)'
+                        when nm.enc_mode = 'REQUIRED'
+                             then substr('REQUIRED (measured), audit table still present in ' || na.containers, 1, 400)
+                        when nm.enc_mode = 'NOT_REQUIRED' then 'not REQUIRED (measured)'
+                        when na.db_name is null then 'no unencrypted-client audit table'
                         else substr('REQUESTED (audit table in ' || na.containers || ')', 1, 400) end,
                    'REQUIRED: no unencrypted-client audit table'
             from w_inst wi
             left join net_audit na on na.db_name = wi.db_name
+            left join net_mode nm on nm.db_name = wi.db_name
             union all
             -- ---------- unencrypted clients (per instance, REQUESTED only) ----------
             -- One deviation per client; a database whose audit table holds no
@@ -673,6 +696,16 @@ create or replace package body pkg_dbinv_scoring as
             from net_audit na
             where na.db_name in ( select db_name from w_inst )
               and not exists ( select 1 from net_clients nc where nc.db_name = na.db_name )
+            union all
+            -- A database measured as not REQUIRED that has no audit table: nothing
+            -- proves its clients are encrypted. One row on '*'; the compliant row
+            -- above stays reserved for databases that have the table.
+            select 'ORACLE_NETWORK_UNENCRYPTED_CLIENT', wi.db_name, cast(null as varchar2(200 char)), '*', 0,
+                   'not REQUIRED and no audit table: unencrypted clients cannot be controlled',
+                   'no client connecting without encryption'
+            from w_inst wi
+            join net_mode nm on nm.db_name = wi.db_name and nm.enc_mode = 'NOT_REQUIRED'
+            where not exists ( select 1 from net_audit na where na.db_name = wi.db_name )
             union all
             -- ---------- residual SYS.USER$MIG (per database) ----------
             select 'ORACLE_NO_USERMIG_TABLE', wd.db_name, wd.pdb_name, '*',

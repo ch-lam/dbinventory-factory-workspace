@@ -170,6 +170,8 @@ Le suivi des clients non chiffrés (`oracle_sec_net_enc_audit`) n'est pas pilot�
 - des clients anciens seulement ;
 - une table vide.
 
+Le même fichier porte des lignes `MODE` (mode réseau mesuré, dans `username`), posées **par rang** : sur les bases du suivi, la 1re `NOT_REQUIRED` et la 2e `REQUIRED` (les deux autres non mesurées) ; hors suivi, la 1re `REQUIRED`, la 2e `NOT_REQUIRED`, la 3e `UNKNOWN`. Les six cas du tableau de #21 sont ainsi exercés.
+
 Ces quatre cas exercent les deux polarités des deux règles ainsi que la fenêtre de 30 jours. T_003 (assertions 32 et 33) le vérifie.
 
 ---

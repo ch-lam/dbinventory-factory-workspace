@@ -85,6 +85,60 @@ EXIT;
 EOF
 }
 
+# ── Mode de chiffrement réseau mesuré (client REJECTED) ──────────────────────
+# Pourquoi : la table SYSTEM.HIST_SESSION_ENCRYPTION n'est pas posée partout, et
+# aucune vue ne dit si le serveur IMPOSE le chiffrement (SQLNET.ENCRYPTION_SERVER
+# = REQUIRED). Une seconde connexion avec un client en SQLNET.ENCRYPTION_CLIENT =
+# REJECTED le dit sans licence ni objet posé sur la base : un serveur REQUIRED
+# refuse la négociation (ORA-12660), tout autre serveur accepte.
+
+# Crée le dossier TNS_ADMIN dédié, renseigne NET_PROBE_DIR (à supprimer par un
+# trap chez l'appelant). Le sqlnet.ora habituel du serveur de collecte est repris
+# ($TNS_ADMIN, puis $ORACLE_HOME/network/admin) ; seule la ligne
+# SQLNET.ENCRYPTION_CLIENT change. À appeler hors sous-shell.
+net_probe_dir_init() {
+    NET_PROBE_DIR=$(mktemp -d)
+    local src="" cand
+    for cand in "${TNS_ADMIN:-}/sqlnet.ora" "${ORACLE_HOME:-}/network/admin/sqlnet.ora"; do
+        if [[ "${cand}" != /sqlnet.ora && -f "${cand}" ]]; then src="${cand}"; break; fi
+    done
+    {
+        [[ -n "${src}" ]] && { grep -Eiv '^[[:space:]]*SQLNET\.ENCRYPTION_CLIENT[[:space:]]*=' "${src}" || true; }
+        printf 'SQLNET.ENCRYPTION_CLIENT = REJECTED\n'
+    } > "${NET_PROBE_DIR}/sqlnet.ora"
+}
+
+# Mesure le mode d'une base. Rend REQUIRED, NOT_REQUIRED ou UNKNOWN sur stdout.
+# Le mot de passe passe par l'entrée standard de sqlplus (CONNECT), jamais en
+# argument. ORA-12660 n'est pas une erreur ; le reste donne UNKNOWN, consigné.
+# Usage : net_mode_probe <dsn>   (après net_probe_dir_init)
+net_mode_probe() {
+    local dsn=$1
+    local service="${dsn##*/}"
+    local user="${MONITORING_USER}"
+    if [[ "$service" == *23* || "$service" == *19* ]]; then
+        user="C##${MONITORING_USER}"
+    fi
+    local out code
+    out=$(TNS_ADMIN="${NET_PROBE_DIR}" sqlplus -s /nolog 2>&1 <<SQL || true
+WHENEVER SQLERROR EXIT FAILURE
+CONNECT ${user}/${MONITORING_PASS}@${dsn}
+SET HEADING OFF FEEDBACK OFF PAGESIZE 0
+SELECT 'NETMODE:OK' FROM dual;
+EXIT;
+SQL
+)
+    if printf '%s\n' "${out}" | grep -q '^NETMODE:OK'; then
+        echo NOT_REQUIRED
+    elif printf '%s\n' "${out}" | grep -q 'ORA-12660'; then
+        echo REQUIRED
+    else
+        code=$(printf '%s\n' "${out}" | grep -Eo '(ORA|SP2|TNS)-[0-9]+' | head -1 || true)
+        log_err "${service} : mode de chiffrement réseau non mesuré (${code:-sans réponse})"
+        echo UNKNOWN
+    fi
+}
+
 # Trie, déduplique, filtre les artefacts sqlplus, supprime les lignes vides,
 # puis préfixe l'identifiant de collecte.
 #

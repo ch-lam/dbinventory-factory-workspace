@@ -134,6 +134,14 @@ Choix du responsable, repris du dépôt `dbinventory` :
   grises, repris de `.dbinv-kgh`) et `.t-Region-body` (marges). Le modèle `@/standard` n'offre
   pas ce style par option. **À revoir à chaque montée de version d'APEX** : si elles changent, les
   panneaux reviennent au style du thème sans erreur.
+- **Mode de chiffrement réseau Oracle mesuré (#21)** : `oracle_sec_net_enc_audit` porte, en plus des
+  lignes `AUDIT` et `CLIENT`, une ligne `MODE` par base primaire : `pdb_name` = `NON CONTAINER` ou
+  `CDB`, **le mode dans la colonne `username`** (`REQUIRED`, `NOT_REQUIRED`, `UNKNOWN`), les autres
+  colonnes vides. Elle vient d'une seconde connexion avec un `sqlnet.ora` dédié en
+  `SQLNET.ENCRYPTION_CLIENT = REJECTED` (`net_mode_probe`, `get_info_oracle_common.sh`) : `ORA-12660` =
+  `REQUIRED`, succès = `NOT_REQUIRED`, autre erreur = `UNKNOWN` (consignée). La mesure prime sur la
+  table d'audit ; `UNKNOWN` ou absence de ligne = non mesuré, règle d'avant. Une base `NOT_REQUIRED` sans
+  table échoue `ORACLE_NETWORK_UNENCRYPTED_CLIENT` (ligne `*`). Test : `setup/inventory/dbInventory/test/net_mode_probe_test.sh`.
 - **Comptes de collecte MSSQL (#18)** : `MSSQL_COLLECT_ACCOUNT_NOT_SYSADMIN` juge `monitoring` et
   `chl_monitoring` (noms fixes) ; seul `sa` reste exempté des règles de logins. `mssql_security_logins` peut
   porter deux lignes par login (`sysadmin membership` et `CONTROL SERVER`) : la règle regroupe par

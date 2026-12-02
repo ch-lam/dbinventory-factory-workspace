@@ -136,6 +136,17 @@ Choix du responsable, repris du dépôt `dbinventory` :
   panneaux reviennent au style du thème sans erreur.
 - **MR empilées** : une MR dont la base vient d'être mergée se re-cible sur `main`, sinon elle
   se merge dans une branche morte. C'est arrivé à la PR #42 de `dbinventory`.
+- **Collecte sécurité Oracle : droits de `MONITORING` (non-CDB) et de `C##MONITORING` (CDB)** :
+  `MONITORING` n'a que `SELECT_CATALOG_ROLE`, qui ne couvre ni `SYS.DBA_USERS_WITH_DEFPWD` ni
+  `SYS.AUDIT_UNIFIED_ENABLED_POLICIES` : `ORA-00942` sur une non-CDB. `C##MONITORING` a
+  `SELECT ANY DICTIONARY` et passe, ce qui masque le défaut en CDB. Les droits se posent par
+  `GRANT SELECT` ciblés (`ORACLE_create_monitoring_user.sql`, et `ORACLE_grant_monitoring_security_views.sql`
+  en SYS sur une base existante), jamais par `SELECT ANY DICTIONARY` ni `AUDIT_VIEWER`.
+  `get_info_oracle_security.sh` sonde chaque lecture (`read_ok`, SQL dynamique qui intercepte
+  -942/-1031) et écrit « droit manquant sur <objet> — GRANT … » dans `error_db.lst` au lieu de
+  laisser passer un `ORA-`. Une vérification par `ALL_VIEWS` n'est pas fiable sous
+  `SELECT ANY DICTIONARY`. Un bloc de sonde ne doit jamais imprimer `SQLERRM` : `sql_run` relève
+  tout `ORA-` en début de ligne.
 
 ## Outillage portable Windows et Linux : ne pas le réduire à Linux
 

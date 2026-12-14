@@ -28,6 +28,7 @@ set define off
 @V__006_create_application_model.sql
 @V__007_create_security_model.sql
 @V__008_rename_nis2_crypto_title.sql
+@V__009_mssql_collect_account_rule.sql
 
 -- ---- R__ : code, in the order of R__order.txt
 @R__pkg_dbinv_inventory.sql

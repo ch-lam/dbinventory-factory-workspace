@@ -1,0 +1,5 @@
+#!/bin/bash
+# Faux date : fige la date du collect_id (COLL_ID_AAAAMMJJ), pour que les CSV de
+# référence ne dépendent pas du jour du test. Le reste passe au vrai date.
+if [[ "$*" == "+%Y%m%d" ]]; then echo 20261130; exit 0; fi
+exec /usr/bin/date "$@"

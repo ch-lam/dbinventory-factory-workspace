@@ -1,0 +1,3 @@
+#!/bin/bash
+# Faux mailx : range le sujet et le corps dans $FAKE_MAIL_OUT, n'envoie rien.
+{ echo "SUBJECT: $2"; cat; } >> "${FAKE_MAIL_OUT:-/dev/null}"

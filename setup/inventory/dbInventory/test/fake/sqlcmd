@@ -1,0 +1,46 @@
+#!/bin/bash
+# Faux sqlcmd pour test/test_get_info_mssql.sh : pas de SQL Server.
+# Réglages (variables d'environnement) :
+#   FAKE_SQLCMD_TRACE        fichier où noter chaque appel (arguments, mot de passe vu ou non)
+#   FAKE_SQLCMD_DOWN         cibles "hote,port" injoignables, séparées par des espaces
+#   FAKE_SQLCMD_FAIL_SCRIPT  nom d'un script SQL qui rend une erreur SQL (stderr, code 1)
+# Comme le vrai : sans -b, une erreur SQL n'a pas de code retour ; sans -r1, le message
+# part sur stdout (donc dans le CSV) ; le mot de passe vient de -P ou de SQLCMDPASSWORD.
+user="" target="" file="" query="" b=0 r1=0 pw_arg=""
+while (($#)); do
+    case "$1" in
+        -S) target="$2"; shift ;;
+        -i) file="$2"; shift ;;
+        -Q) query="$2"; shift ;;
+        -P) pw_arg="$2"; shift ;;
+        -U) user="$2"; shift ;;
+        -w|-s) shift ;;
+        -b) b=1 ;;
+        -r1) r1=1 ;;
+    esac
+    shift
+done
+[[ -n "${FAKE_SQLCMD_TRACE:-}" ]] && \
+    printf 'user=%s target=%s user_arg_P=%s env_pw=%s b=%s r1=%s file=%s\n' \
+        "${user}" "${target}" "${pw_arg:+yes}" "${SQLCMDPASSWORD:+yes}" "${b}" "${r1}" "$(basename "${file:-Q}")" \
+        >> "${FAKE_SQLCMD_TRACE}"
+for t in ${FAKE_SQLCMD_DOWN:-}; do
+    if [[ "${t}" == "${target}" ]]; then
+        echo "Sqlcmd: Error: Microsoft ODBC Driver 18 for SQL Server : Login timeout expired." >&2
+        exit 1
+    fi
+done
+if [[ -n "${query}" ]]; then echo "FAKESRV"; exit 0; fi
+name="$(basename "${file}")"
+if [[ "${name}" == "${FAKE_SQLCMD_FAIL_SCRIPT:-}" ]]; then
+    msg="Msg 297, Level 16, State 1, Server FAKESRV, Line 1"
+    if ((r1)); then
+        { echo "${msg}"; echo "The user does not have permission to perform this action."; } >&2
+    else
+        echo "${msg}"; echo "The user does not have permission to perform this action."
+    fi
+    ((b)) && exit 1
+    exit 0
+fi
+printf '"FAKESRV","%s",1\n"FAKESRV","%s",2\n' "${name}" "${name}"
+printf '\n(2 rows affected)\n'

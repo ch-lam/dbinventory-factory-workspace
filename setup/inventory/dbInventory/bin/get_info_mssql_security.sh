@@ -33,59 +33,56 @@ while IFS=';' read -r env license server; do
     target="${host},${port}"
     log "Connexion : ${target} [${env}/${license}]"
 
-    status_check "${target}" || { log_err "${target}"; continue; }
+    status_check "${target}" || { log_err "${target}" "(contrôle de connexion)"; continue; }
 
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_getconfigoptions.sql" \
         | sed '/^[[:space:]]*$/! s/^/"'"${collect_id}"'","'"${host}"'",/' \
-        >> "${LIST_DIR}/mssql_security_configoptions_temp.csv" || log_err "${target}"
+        >> "${LIST_DIR}/mssql_security_configoptions_temp.csv" || log_err "${target}" "mssql_getconfigoptions.sql"
 
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_getregistryinfo.sql" \
-        | grep -v "The system cannot find the file specified" \
-        | grep -v "introuvable" \
         | sed '/^[[:space:]]*$/! s/^/"'"${collect_id}"'","'"${host}"'",/' \
-        >> "${LIST_DIR}/mssql_security_registryinfo_temp.csv" || log_err "${target}"
+        >> "${LIST_DIR}/mssql_security_registryinfo_temp.csv" || log_err "${target}" "mssql_getregistryinfo.sql"
 
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_getguestconnect.sql" \
         | sed '/^[[:space:]]*$/! s/^/"'"${collect_id}"'","'"${host}"'",/' \
-        >> "${LIST_DIR}/mssql_security_guestconnect_temp.csv" || log_err "${target}"
+        >> "${LIST_DIR}/mssql_security_guestconnect_temp.csv" || log_err "${target}" "mssql_getguestconnect.sql"
 
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_getorphanedusers.sql" \
         | sed '/^[[:space:]]*$/! s/^/"'"${collect_id}"'","'"${host}"'",/' \
-        >> "${LIST_DIR}/mssql_security_orphanedusers_temp.csv" || log_err "${target}"
+        >> "${LIST_DIR}/mssql_security_orphanedusers_temp.csv" || log_err "${target}" "mssql_getorphanedusers.sql"
 
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_getdbproperties.sql" \
         | sed '/^[[:space:]]*$/! s/^/"'"${collect_id}"'","'"${host}"'",/' \
-        >> "${LIST_DIR}/mssql_security_dbproperties_temp.csv" || log_err "${target}"
+        >> "${LIST_DIR}/mssql_security_dbproperties_temp.csv" || log_err "${target}" "mssql_getdbproperties.sql"
 
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_getpublicperm.sql" \
         | sed '/^[[:space:]]*$/! s/^/"'"${collect_id}"'","'"${host}"'",/' \
-        >> "${LIST_DIR}/mssql_security_publicpermission_temp.csv" || log_err "${target}"
+        >> "${LIST_DIR}/mssql_security_publicpermission_temp.csv" || log_err "${target}" "mssql_getpublicperm.sql"
 
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_getgroups.sql" \
         | sed '/^[[:space:]]*$/! s/^/"'"${collect_id}"'","'"${host}"'",/' \
-        >> "${LIST_DIR}/mssql_security_groups_temp.csv" || log_err "${target}"
+        >> "${LIST_DIR}/mssql_security_groups_temp.csv" || log_err "${target}" "mssql_getgroups.sql"
 
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_getlogins.sql" \
         | sed '/^[[:space:]]*$/! s/^/"'"${collect_id}"'","'"${host}"'",/' \
-        >> "${LIST_DIR}/mssql_security_logins_temp.csv" || log_err "${target}"
+        >> "${LIST_DIR}/mssql_security_logins_temp.csv" || log_err "${target}" "mssql_getlogins.sql"
 
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_getauditlevel.sql" \
         | sed '/^[[:space:]]*$/! s/^/"'"${collect_id}"'","'"${host}"'",/' \
-        >> "${LIST_DIR}/mssql_security_auditlevel_temp.csv" || log_err "${target}"
+        >> "${LIST_DIR}/mssql_security_auditlevel_temp.csv" || log_err "${target}" "mssql_getauditlevel.sql"
 
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_getsainfo.sql" \
         | sed '/^[[:space:]]*$/! s/^/"'"${collect_id}"'","'"${host}"'",/' \
-        >> "${LIST_DIR}/mssql_security_sa_temp.csv" || log_err "${target}"
+        >> "${LIST_DIR}/mssql_security_sa_temp.csv" || log_err "${target}" "mssql_getsainfo.sql"
 
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_getsqlserveraudit.sql" \
         | sed '/^[[:space:]]*$/! s/^/"'"${collect_id}"'","'"${host}"'",/' \
-        >> "${LIST_DIR}/mssql_security_sqlserveraudit_temp.csv" || log_err "${target}"
+        >> "${LIST_DIR}/mssql_security_sqlserveraudit_temp.csv" || log_err "${target}" "mssql_getsqlserveraudit.sql"
 
+    # Plus de filtre « Msg 207 » : la requête teste la version (voir le .sql).
     sqlcmd_run "${target}" "${SQL_DIR}/mssql_getencryption.sql" \
-        | grep -v "Invalid column" \
-        | grep -v "Msg 207, Level 16" \
         | sed '/^[[:space:]]*$/! s/^/"'"${collect_id}"'","'"${host}"'",/' \
-        >> "${LIST_DIR}/mssql_security_encryption_temp.csv" || log_err "${target}"
+        >> "${LIST_DIR}/mssql_security_encryption_temp.csv" || log_err "${target}" "mssql_getencryption.sql"
 
 done < <(grep -v '^\s*#' "${LIST_FILE}" | grep -v '^\s*$' | sort -u)
 

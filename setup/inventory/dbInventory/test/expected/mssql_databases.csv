@@ -1,0 +1,6 @@
+"COLL_ID_20261130","alpha.test","1433","PRD","PROVIDER","FAKESRV","mssql_getdbinfo.sql",1
+"COLL_ID_20261130","alpha.test","1433","PRD","PROVIDER","FAKESRV","mssql_getdbinfo.sql",2
+"COLL_ID_20261130","bravo.test","1434","DEV","FREE","FAKESRV","mssql_getdbinfo.sql",1
+"COLL_ID_20261130","bravo.test","1434","DEV","FREE","FAKESRV","mssql_getdbinfo.sql",2
+"COLL_ID_20261130","charlie.test","1433","TST","FREE","FAKESRV","mssql_getdbinfo.sql",1
+"COLL_ID_20261130","charlie.test","1433","TST","FREE","FAKESRV","mssql_getdbinfo.sql",2

@@ -14,6 +14,57 @@ init_temps sec_parameter sec_network_enc sec_profile sec_default_profile \
            sec_tablespace sec_audit sec_net_enc_audit
 rm -f "${LIST_DIR}/error_db.lst"
 
+# ── Droit de lecture ──────────────────────────────────────────────────────────
+# Tente la lecture en SQL dynamique et intercepte ORA-00942 (objet absent ou non
+# visible) et ORA-01031 : la méthode tient aussi sous SELECT ANY DICTIONARY, où
+# une vérification par ALL_VIEWS n'est pas fiable. Le bloc n'imprime jamais le
+# texte de l'erreur : sql_run relèverait un ORA- en début de ligne. Toute autre
+# erreur est relancée et remonte, elle, dans error_db.lst.
+# Usage : read_probe <dsn> "<ordre SQL de lecture>" [ordre ALTER SESSION]
+# Rend 0 si lisible ; 1 si le droit manque (PROBE_USER = compte connecté) ;
+# 2 si la sonde n'a rien rendu (read_ok le consigne).
+PROBE_USER=""
+read_probe() {
+    local dsn=$1 stmt=$2 pre=${3:-} out
+    out=$(sql_run "${dsn}" <<SQL | grep '^PROBE:' | head -1 || true
+${pre}
+SET SERVEROUTPUT ON
+DECLARE
+  n NUMBER;
+BEGIN
+  EXECUTE IMMEDIATE '${stmt}' INTO n;
+  DBMS_OUTPUT.PUT_LINE('PROBE:OK');
+EXCEPTION
+  WHEN OTHERS THEN
+    IF SQLCODE IN (-942, -1031) THEN
+      DBMS_OUTPUT.PUT_LINE('PROBE:NO:' || USER);
+    ELSE
+      RAISE;
+    END IF;
+END;
+/
+SQL
+)
+    case "${out}" in
+        PROBE:OK)   return 0 ;;
+        PROBE:NO:*) PROBE_USER="${out#PROBE:NO:}"; return 1 ;;
+        *)          return 2 ;;
+    esac
+}
+
+# Même sonde, avec le message « droit manquant » dans error_db.lst.
+# Usage : read_ok <dsn> <objet> <ordre SQL> [ordre ALTER SESSION] [complément]
+read_ok() {
+    local dsn=$1 obj=$2 stmt=$3 pre=${4:-} extra=${5:-} rc=0
+    read_probe "${dsn}" "${stmt}" "${pre}" || rc=$?
+    if (( rc == 1 )); then
+        log_err "${dsn##*/} : droit manquant sur ${obj} — GRANT SELECT ON ${obj} TO ${PROBE_USER}${extra}"
+    elif (( rc == 2 )); then
+        log_err "${dsn##*/} : sonde de lecture sans réponse sur ${obj}${extra}"
+    fi
+    return "${rc}"
+}
+
 # ── Collecte par base ─────────────────────────────────────────────────────────
 while IFS=';' read -r db_env lic db; do
     # Le filtre en fin de boucle a déjà écarté commentaires et lignes vides : une
@@ -97,6 +148,17 @@ SQL
 ${set_con}
 SPOOL ${LIST_DIR}/sec_net_enc_audit_temp.csv APPEND
 SELECT '"'||dbs.NAME||'","${con}","AUDIT","","","","","","",""' FROM v\$database dbs;
+SPOOL OFF
+SQL
+        # Les lignes CLIENT demandent le droit sur la table ; la ligne AUDIT, non.
+        extra=""
+        [[ "${con}" != "NON CONTAINER" ]] && extra=" (conteneur ${con})"
+        if read_ok "${db}" "SYSTEM.HIST_SESSION_ENCRYPTION" \
+                "select count(*) from system.hist_session_encryption where rownum <= 1" \
+                "${set_con}" "${extra}"; then
+            sql_run "${db}" <<SQL >> /dev/null
+${set_con}
+SPOOL ${LIST_DIR}/sec_net_enc_audit_temp.csv APPEND
 SELECT '"'||dbs.NAME||'","${con}","CLIENT","'||REPLACE(h.username,'"','')||'","'||
        REPLACE(h.machine,'"','')||'","'||REPLACE(h.program,'"','')||'","'||
        REPLACE(h.osuser,'"','')||'","'||TO_CHAR(h.first_seen,'YYYY-MM-DD HH24:MI:SS')||'","'||
@@ -105,6 +167,7 @@ FROM   v\$database dbs, system.hist_session_encryption h
 WHERE  h.last_seen >= SYSDATE - 90;
 SPOOL OFF
 SQL
+        fi
     done <<< "${enc_audit_cons}"
 
     # ── Profils ───────────────────────────────────────────────────────────────
@@ -197,11 +260,15 @@ FROM   v\$database dbs, cdb_tab_privs p, dba_pdbs pdbs
 WHERE  p.con_id = pdbs.pdb_id AND p.con_id <> 2
   AND  p.grantee = 'PUBLIC' AND p.PRIVILEGE = 'INHERIT PRIVILEGES' AND p.TABLE_NAME = p.GRANTOR;
 SPOOL OFF
+SQL
+        if read_ok "${db}" "SYS.DBA_USERS_WITH_DEFPWD" "select count(*) from sys.dba_users_with_defpwd where rownum <= 1"; then
+            sql_run "${db}" <<SQL >> /dev/null
 SPOOL ${LIST_DIR}/sec_default_user_pwd_temp.csv APPEND
 SELECT '"'||dbs.NAME||'","CONTAINER","'||usr.USERNAME||'"'
-FROM   v\$database dbs, DBA_USERS_WITH_DEFPWD usr WHERE USERNAME NOT LIKE '%XS\$NULL%';
+FROM   v\$database dbs, SYS.DBA_USERS_WITH_DEFPWD usr WHERE USERNAME NOT LIKE '%XS\$NULL%';
 SPOOL OFF
 SQL
+        fi
     else
         sql_run "${db}" <<SQL >> /dev/null
 SPOOL ${LIST_DIR}/sec_high_role_privs_temp.csv APPEND
@@ -232,11 +299,15 @@ SELECT '"'||dbs.NAME||'","NON CONTAINER","'||p.TABLE_NAME||'","'||p.PRIVILEGE||'
 FROM   v\$database dbs, dba_tab_privs p
 WHERE  p.grantee = 'PUBLIC' AND p.PRIVILEGE = 'INHERIT PRIVILEGES' AND p.TABLE_NAME = p.GRANTOR;
 SPOOL OFF
+SQL
+        if read_ok "${db}" "SYS.DBA_USERS_WITH_DEFPWD" "select count(*) from sys.dba_users_with_defpwd where rownum <= 1"; then
+            sql_run "${db}" <<SQL >> /dev/null
 SPOOL ${LIST_DIR}/sec_default_user_pwd_temp.csv APPEND
 SELECT '"'||dbs.NAME||'","NON CONTAINER","'||usr.USERNAME||'"'
-FROM   v\$database dbs, DBA_USERS_WITH_DEFPWD usr WHERE USERNAME NOT LIKE '%XS\$NULL%';
+FROM   v\$database dbs, SYS.DBA_USERS_WITH_DEFPWD usr WHERE USERNAME NOT LIKE '%XS\$NULL%';
 SPOOL OFF
 SQL
+        fi
     fi
 
     # ── Tablespaces chiffrés (primaire uniquement) ────────────────────────────
@@ -260,7 +331,9 @@ SQL
     # ── Audit (12c+ : politique unifiée / 11g : audit classique) ─────────────
     if [[ "${db_ver}" -ge 12 ]]; then
         if [[ "${IS_CDB}" == "YES" ]]; then
-            sql_run "${db}" <<SQL >> /dev/null
+            if read_ok "${db}" "SYS.AUDIT_UNIFIED_ENABLED_POLICIES" \
+                "select count(*) from containers(\"SYS\".\"AUDIT_UNIFIED_ENABLED_POLICIES\") where rownum <= 1"; then
+                sql_run "${db}" <<SQL >> /dev/null
 SPOOL ${LIST_DIR}/sec_audit_temp.csv APPEND
 SELECT '"'||dbs.name||'","'||pol.PDB_NAME||'","ORA_CIS_RECOMMENDATIONS","1"'
 FROM   (SELECT pdbs.PDB_NAME FROM CONTAINERS ("SYS"."AUDIT_UNIFIED_ENABLED_POLICIES") pol, dba_pdbs pdbs
@@ -276,14 +349,18 @@ WHERE  pdbs.pdb_name NOT IN
   AND  pdbs.STATUS = 'NORMAL' AND pdbs.con_id <> 2;
 SPOOL OFF
 SQL
+            fi
         else
-            sql_run "${db}" <<SQL >> /dev/null
+            if read_ok "${db}" "SYS.AUDIT_UNIFIED_ENABLED_POLICIES" \
+                "select count(*) from sys.audit_unified_enabled_policies where rownum <= 1"; then
+                sql_run "${db}" <<SQL >> /dev/null
 SPOOL ${LIST_DIR}/sec_audit_temp.csv APPEND
 SELECT '"'||(SELECT name FROM v\$database)||'","NON CONTAINER","ORA_CIS_RECOMMENDATIONS","'||
-       (SELECT COUNT(*) FROM AUDIT_UNIFIED_ENABLED_POLICIES WHERE POLICY_NAME='ORA_CIS_RECOMMENDATIONS')||'"'
+       (SELECT COUNT(*) FROM SYS.AUDIT_UNIFIED_ENABLED_POLICIES WHERE POLICY_NAME='ORA_CIS_RECOMMENDATIONS')||'"'
 FROM dual;
 SPOOL OFF
 SQL
+            fi
         fi
     else
         # 11g : audit classique

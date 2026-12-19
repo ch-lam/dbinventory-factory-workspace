@@ -14,9 +14,10 @@
 # CSV produits ont bien la forme que le chargement positionnel attend. Un
 # générateur validé contre sa propre idée du format ne prouverait rien.
 #
-# DANGER : le chargement commence par TRUNCATE sur toutes les tables de staging.
-# Sur le dev, cela effacerait des collectes que cette machine ne sait pas
-# rejouer. D'où les deux garde-fous ci-dessous, dont un qui interroge la base
+# DANGER : le chargement commence par TRUNCATE sur toutes les tables de staging,
+# et vide entièrement les 7 tables de faits (fact_*, toutes dates) avant l'ETL.
+# Sur le dev, cela effacerait des collectes et un historique que cette machine
+# ne sait pas rejouer. D'où les deux garde-fous ci-dessous, dont un qui interroge la base
 # elle-même plutôt que de croire le nom de la connexion.
 #
 # Usage : load_fixtures.sh [connexion_sqlcl] [--force]
@@ -49,7 +50,8 @@ log() { printf '[%s] %s\n' "$(date '+%H:%M:%S')" "$*"; }
 # ── Garde-fou 1 : le nom de la connexion ─────────────────────────────────────
 if [[ "${DB_CONN}" != *DEMO* && "${FORCE}" -ne 1 ]]; then
     echo "ERREUR: « ${DB_CONN} » ne ressemble pas à une connexion de démonstration." >&2
-    echo "  Ce script fait TRUNCATE sur toutes les tables de staging avant de charger." >&2
+    echo "  Ce script fait TRUNCATE sur toutes les tables de staging et vide les tables" >&2
+    echo "  de faits (fact_*, toutes dates) avant de charger." >&2
     echo "  Relancez avec --force si c'est réellement l'intention." >&2
     exit 2
 fi
@@ -134,6 +136,56 @@ sqlcl_run "${DB_CONN}" "${PERIM_SQL}" > /dev/null || PERIM_RC=$?
 rm -f "${PERIM_SQL}"
 if [[ "${PERIM_RC}" -ne 0 ]]; then
     echo "ERREUR: amorçage du périmètre impossible (code ${PERIM_RC})." >&2
+    exit 1
+fi
+
+# ── Purge des faits ──────────────────────────────────────────────────────────
+# L'ETL écrit les faits par MERGE, sans rien supprimer : un snapshot laissé par
+# « Recompute Scoring » (page 70, daté du jour du recalcul) survivrait au
+# rechargement, et à la date du jeu un objet sorti du jeu garderait son ancien
+# finding. On vide donc les 7 tables de faits, toutes dates confondues, pour que
+# le rechargement remette DEMO dans l'état exact du jeu. Avec --force aussi,
+# comme le TRUNCATE du staging (décision du responsable, #22).
+#
+# Rien d'autre n'est touché : ref_* (dérogations, registre applicatif, comptes),
+# dim_date, dim_* / ext_* et la discovery restent en place.
+#
+# DELETE plutôt que TRUNCATE (aucune FK ne vise ces tables, les deux
+# marcheraient) : un TRUNCATE valide à chaque table, si bien qu'un échec au
+# milieu laisserait la moitié des faits vidée ; les DELETE forment une seule
+# transaction, annulée en entier par « rollback ». Et sql%rowcount donne le
+# nombre de lignes supprimées pour le journal. Le volume d'un jeu de démo rend
+# le coût du DELETE négligeable.
+log "Purge des faits (7 tables, toutes dates)..."
+PURGE_SQL="$(mktemp)"
+cat > "${PURGE_SQL}" <<'SQL'
+whenever sqlerror exit failure rollback
+set feedback off
+set serveroutput on
+declare
+   procedure purge ( p_table in varchar2 ) is
+   begin
+      execute immediate 'delete from ' || p_table;
+      dbms_output.put_line('  ' || rpad(p_table, 24) || sql%rowcount || ' ligne(s) supprimée(s)');
+   end purge;
+begin
+   purge('fact_scoring');
+   purge('fact_compliance');
+   purge('fact_control_finding');
+   purge('fact_config_parameter');
+   purge('fact_instance_backup');
+   purge('fact_backup');
+   purge('fact_storage_capacity');
+   commit;
+end;
+/
+exit
+SQL
+PURGE_RC=0
+sqlcl_run "${DB_CONN}" "${PURGE_SQL}" || PURGE_RC=$?
+rm -f "${PURGE_SQL}"
+if [[ "${PURGE_RC}" -ne 0 ]]; then
+    echo "ERREUR: purge des faits impossible (code ${PURGE_RC}). L ETL n a pas tourne." >&2
     exit 1
 fi
 

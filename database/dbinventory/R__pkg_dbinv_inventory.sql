@@ -8,8 +8,14 @@
 -- Design:
 --   * Dimensions are MERGEd by their natural UNIQUE key (insert/update, never
 --     delete - no SCD, current state only).
---   * Facts are MERGEd on their grain PK (entity id(s) + snapshot_date), so a
---     re-run for the same day overwrites that day's snapshot (idempotent).
+--   * A run REPLACES the snapshot of its date (#23): load_facts first deletes
+--     the rows of p_snapshot_date from the four facts (fact_storage_capacity,
+--     fact_backup, fact_instance_backup, fact_config_parameter), then MERGEs
+--     them back from the staging of the moment. Two runs the same day give the
+--     facts of a single run on the last collect: an object gone from the
+--     collect loses its row. Other dates are never touched.
+--   * Delete and reload share one transaction, committed by load_all only: a
+--     failure in between rolls back to the previous snapshot of the date.
 --   * snapshot_date is a single value for the whole run (default trunc(sysdate)).
 --
 -- MSSQL host/instance separation (validated against real data):

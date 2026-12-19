@@ -842,6 +842,9 @@ create or replace package body pkg_dbinv_scoring as
                               where d.rule_code = r.rule_code
                                 and d.instance_id = w.instance_id )
       ) s
+      -- The date is the MERGE key, not an assumption that findings of the day
+      -- exist: load_findings has emptied the date first (#23), so this only
+      -- inserts. The "not exists" above reads dev, never fact_control_finding.
       on ( f.rule_code = s.rule_code and f.entity_type = 'INSTANCE'
            and f.entity_id = s.instance_id and f.item_key = s.item_key
            and f.snapshot_date = p_snapshot_date )
@@ -1443,6 +1446,14 @@ create or replace package body pkg_dbinv_scoring as
 
    procedure load_findings ( p_snapshot_date in date default trunc(sysdate) ) is
    begin
+      -- A run REPLACES the findings of its date (#23): a MERGE alone kept the
+      -- finding of an item gone from the collect, or of a rule set active = 0,
+      -- after a second run the same day. Every finding of the date is rebuilt
+      -- below, with exception_id NULL: apply_exceptions, which load_all runs
+      -- next, attaches the derogations again. Other dates are never touched.
+      -- No commit: load_all's transaction covers delete and reload.
+      delete from fact_control_finding where snapshot_date = p_snapshot_date;
+
       load_findings_mssql_sec(p_snapshot_date);
       load_findings_oracle_sec(p_snapshot_date);
       load_findings_postgres_sec(p_snapshot_date);
@@ -1534,6 +1545,10 @@ create or replace package body pkg_dbinv_scoring as
    -- so the verdict and the evidence behind it can no longer diverge.
    procedure load_compliance ( p_snapshot_date in date default trunc(sysdate) ) is
    begin
+      -- Entirely derived from the findings of the date: rebuilt, never
+      -- completed (#23), so a roll-up whose findings are gone disappears too.
+      delete from fact_compliance where snapshot_date = p_snapshot_date;
+
       merge into fact_compliance f
       using (
          select agg.control_code,
@@ -1607,6 +1622,11 @@ create or replace package body pkg_dbinv_scoring as
    -- ===============================================================
    procedure load_scoring ( p_snapshot_date in date default trunc(sysdate) ) is
    begin
+      -- Entirely derived from fact_compliance of the date: rebuilt, never
+      -- completed (#23). The environment aggregate below reads the instance
+      -- rows just written, so this delete must stay ahead of both MERGEs.
+      delete from fact_scoring where snapshot_date = p_snapshot_date;
+
       -- Instance-level scores per domain
       merge into fact_scoring f
       using (

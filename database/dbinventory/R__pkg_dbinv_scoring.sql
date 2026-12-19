@@ -12,6 +12,18 @@
 --   load_compliance   roll-up per control/entity   -> fact_compliance
 --   load_scoring      weighted aggregation         -> fact_scoring
 --
+-- A run REPLACES the snapshot of its date (#23):
+--   Each stage empties, for p_snapshot_date only, the table it writes before
+--   rebuilding it (load_findings -> fact_control_finding, load_compliance ->
+--   fact_compliance, load_scoring -> fact_scoring); apply_exceptions rewrites
+--   exception_id in place. Two runs the same day give the facts of a single
+--   run on the last collect: the finding of an item gone from the collect, or
+--   of a rule set active = 0, disappears with its roll-ups. Other dates are
+--   never touched. Delete and reload share one transaction, committed by
+--   load_all only: a failure in between rolls back to the previous snapshot.
+--   load_findings called alone leaves the date without derogations until
+--   apply_exceptions runs; load_all always chains them.
+--
 -- Why a per-item fact:
 --   The verdict an auditor needs is "which item deviates, and is that deviation
 --   covered by a signed derogation". Collapsing it straight into a per-category

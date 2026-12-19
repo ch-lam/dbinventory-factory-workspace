@@ -418,7 +418,7 @@ page 70 (
             warnOnUnsavedChanges: doNotCheck
         }
         confirmation {
-            message: Demo database - recomputing creates a scoring snapshot dated today, next to the dataset's own. Your derogations will apply, but T_003 and the reference baseline will fail until today's snapshot is deleted by hand from the fact tables: reloading the demo dataset (fixtures/load_fixtures.sh) does not remove it. Procedure in fixtures/README.md, section Recompute Scoring. Continue?
+            message: Demo database - recomputing creates a scoring snapshot dated today, next to the dataset's own. Your derogations will apply. Reloading the demo dataset (fixtures/load_fixtures.sh) removes today's snapshot and restores the dataset. Continue?
             style: warning
         }
         security {
@@ -435,7 +435,7 @@ page 70 (
                 ```
         }
         comments {
-            comments: Same as RESCORE, rendered only on the demo, same criterion as the second guard of fixtures/load_fixtures.sh. A snapshot dated today breaks T_003 assertion 11 and the baseline until it is deleted by hand from the 7 fact tables; fixtures/load_fixtures.sh does not remove it. The confirmation says so and points to the procedure in fixtures/README.md (Recompute Scoring), hence the warning.
+            comments: Same as RESCORE, rendered only on the demo, same criterion as the second guard of fixtures/load_fixtures.sh. It creates a snapshot dated today in the 7 fact tables, which breaks T_003 assertion 11 and the baseline until the demo dataset is reloaded: fixtures/load_fixtures.sh empties the fact tables before its ETL, so the reload removes it. The confirmation says so, hence the warning.
         }
     )
 

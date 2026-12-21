@@ -11,11 +11,18 @@
     "defects : part de la population évaluée qui doit être EN ÉCART, règle par",
     "règle. Une valeur strictement entre 0 et 1 garantit que la règle produit",
     "des constats des deux polarités -- une règle qui ne produit qu'un seul",
-    "verdict n'est pas testée."
+    "verdict n'est pas testée.",
+    "",
+    "collectTime : heure du passage de collecte, dans le collect_id",
+    "(COLL_ID_YYYYMMDD_HH24MISS, #24). Figée elle aussi ; seule la date en est lue",
+    "pour data_as_of. Le second passage (generate.mjs --second-run) a lieu le",
+    "même jour, à secondRunTime."
   ],
 
   "seed": 20260901,
   "collectDate": "2026-09-01",
+  "collectTime": "02:00:00",
+  "secondRunTime": "14:00:00",
   "snapshotDate": "2026-09-01",
 
   "org": {

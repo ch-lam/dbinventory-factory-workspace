@@ -147,6 +147,23 @@ Choix du responsable, repris du dépôt `dbinventory` :
   `p_snapshot_date` de la table qu'ils écrivent avant de la recharger ; seul `load_all` committe, un échec
   rend l'ancien snapshot. Les autres dates ne sont jamais touchées. `load_findings` seul laisse la date sans
   dérogations : toujours le faire suivre de `apply_exceptions`.
+- **collect_id par passage et journal des passages (#24)** : un passage = une exécution de
+  `get_info_<moteur>_all.sh`, un seul `collect_id` **`COLL_ID_YYYYMMDD_HH24MISS`** (23 car.,
+  colonnes à 32 depuis `V__011`), fixé par `_collect_run.sh` et exporté en `DBINV_COLLECT_ID` ;
+  `get_info_<moteur>_common.sh` n'en génère un que lancé seul. Fin de passage :
+  `collect/<moteur>_collect_run.csv` (`collect_id`, moteur, début, fin, cibles, cibles en échec),
+  chargé dans `<moteur>_collect_run`. Le journal `collect_run` (un `LOADED` au plus par moteur,
+  `SUPERSEDED`, `RETIRED`) ne s'écrit que par `pkg_dbinv_collect_run`, qui ne committe pas :
+  `register_run` / `register_from_staging` (appelé par chaque loader avant son `COMMIT` ; rejouer
+  un `collect_id` le remet `LOADED` sans doublon, un `RETIRED` est refusé), `retire_run` (raison
+  obligatoire, refuse le `LOADED` et le seul passage valide : recharger d'abord le remplaçant),
+  `current_run`, `previous_valid_run`, `collect_id_time`. `v_entity_collect_date` lit les deux
+  formats (date = `substr(9, 8)`). Archives : `collect/<moteur>/<collect_id>/` ; à chaque
+  chargement archivé, purge des dossiers de plus de 30 jours (date de modification) du moteur,
+  sauf celui du passage courant, et des anciens `collect/<yymmddHHMMSS>/`
+  (`_collect_archive.sh`). `DBINVENTORY_ARCHIVE=0` : ni archive ni purge, passage enregistré
+  quand même. Un loader exige `V__011` et le package dans la base visée (prod **et** test).
+  Second passage du jeu : `fixtures/load_fixtures.sh --second-run mssql|postgres`.
 - **MR empilées** : une MR dont la base vient d'être mergée se re-cible sur `main`, sinon elle
   se merge dans une branche morte. C'est arrivé à la PR #42 de `dbinventory`.
 - **Collecte sécurité Oracle : droits de `MONITORING` (non-CDB) et de `C##MONITORING` (CDB)** :

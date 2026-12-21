@@ -35,6 +35,12 @@ setup/inventory/dbInventory/collect/*.csv
 # n'est pas versionnee non plus.
 setup/inventory/dbInventory/bin/logs/
 setup/inventory/dbInventory/collect/[0-9]*/
+# Depuis #24 : une archive par passage, collect/<moteur>/<collect_id>/, et le
+# journal d'erreurs d'un passage (_collect_run.sh).
+setup/inventory/dbInventory/collect/oracle/
+setup/inventory/dbInventory/collect/mssql/
+setup/inventory/dbInventory/collect/postgres/
+setup/inventory/dbInventory/collect/*_run_errors.lst
 
 # Python bytecode. One was committed by mistake inside the vendored APEXlang
 # package on 2026-07-17; it is noise, and an upgrade of the package dropped it.

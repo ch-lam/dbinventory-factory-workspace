@@ -20,6 +20,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # chargement commence par TRUNCATE. Voir _dbinventory_env.sh.
 source "${SCRIPT_DIR}/_dbinventory_env.sh"
 dbinv_sqlcl_args
+# Archive par passage et purge à 30 jours (#24).
+source "${SCRIPT_DIR}/_collect_archive.sh"
+# Refus d'un passage RETIRED avant le TRUNCATE (#24).
+source "${SCRIPT_DIR}/_collect_guard.sh"
 
 # Les LOAD lisent ../collect en chemin RELATIF, que SQLcl resout depuis son
 # repertoire courant. Sous cron ce n'est pas bin/ : on s'y place. Un chemin
@@ -35,6 +39,17 @@ mkdir -p "${LOG_DIR}"
 LOG_FILE="${LOG_DIR}/load_mssql_$(date '+%Y%m%d_%H%M%S').log"
 
 log() { printf '[%s] %s\n' "$(date '+%H:%M:%S')" "$*"; }
+
+# Mail d'erreur de tous les échecs du loader, refus du garde-fou compris :
+# défini avant lui.
+send_error_mail() {
+    local subject="$1" body="$2"
+    mailx -s "${subject}" "${MAIL_TO}" <<EOF
+${body}
+
+Log complet : ${LOG_FILE}
+EOF
+}
 
 # Parse le log SQLcl et reporte les erreurs par fichier CSV.
 # Utilise les lignes de synthèse SQLcl (WARNING / #INFO rows in error / ORA-).
@@ -78,6 +93,31 @@ parse_load_log() {
 log "Chargement des fichiers .csv MSSQL dans Oracle..."
 log "Log : ${LOG_FILE}"
 
+# Un passage retiré (RETIRED) est refusé ICI, avant toute écriture : le TRUNCATE
+# ci-dessous est du DDL, validé même si register_from_staging refuse ensuite le
+# passage (ORA-20803), et le staging resterait vide. Code 3 : refus, 1 : journal
+# illisible ; dans les deux cas rien n'est écrit (_collect_guard.sh), et le mail
+# d'erreur part comme pour les autres échecs. Le message du garde-fou va dans
+# LOG_FILE, que le mail cite. Un mail qui ne part pas (pas de mailx) ne change
+# pas le code de sortie.
+GUARD_RC=0
+GUARD_OUT="$(collect_guard mssql 2>&1)" || GUARD_RC=$?
+printf '%s\n' "${GUARD_OUT}"
+if [[ "${GUARD_RC}" -ne 0 ]]; then
+    printf '%s\n' "${GUARD_OUT}" > "${LOG_FILE}"
+    send_error_mail "dbInventory MSSQL — $(collect_guard_subject "${GUARD_RC}")" "${GUARD_OUT}" || true
+    exit "${GUARD_RC}"
+fi
+
+# Métadonnées du passage (#24), écrites par get_info_mssql_all.sh. Une archive
+# d'avant #24, ou un collecteur lancé seul, n'en a pas : un fichier vide les
+# remplace, parce que le LOAD est inconditionnel, et le passage est enregistré
+# avec le collect_id lu dans le staging (pkg_dbinv_collect_run.register_from_staging).
+if [[ ! -f ../collect/mssql_collect_run.csv ]]; then
+    log "Pas de métadonnées de passage (../collect/mssql_collect_run.csv) : passage enregistré sans elles."
+    : > ../collect/mssql_collect_run.csv
+fi
+
 SQLCL_EXIT=0
 sql "${SQLCL_ARGS[@]}" <<'SQLCL_SESSION' 2>&1 | tee "${LOG_FILE}" || SQLCL_EXIT="${PIPESTATUS[0]}"
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
@@ -110,6 +150,7 @@ TRUNCATE TABLE mssql_sec_pubperm;
 TRUNCATE TABLE mssql_security_registryinfo;
 TRUNCATE TABLE mssql_security_sa;
 TRUNCATE TABLE mssql_security_sqlserveraudit;
+TRUNCATE TABLE mssql_collect_run;
 
 -- ===========================================================================
 -- SQLcl : configuration du format de chargement
@@ -173,7 +214,23 @@ LOAD mssql_security_sa ../collect/mssql_security_sa.csv
 PROMPT -- LOADING: ../collect/mssql_security_sqlserveraudit.csv
 LOAD mssql_security_sqlserveraudit ../collect/mssql_security_sqlserveraudit.csv
 
--- Commit final pour valider tous les chargements
+-- ===========================================================================
+-- Journal des passages (#24) : métadonnées du passage, puis enregistrement.
+-- Dans la même transaction que les LOAD : un échec annule les deux.
+-- ===========================================================================
+PROMPT -- LOADING: ../collect/mssql_collect_run.csv
+LOAD mssql_collect_run ../collect/mssql_collect_run.csv
+
+SET SERVEROUTPUT ON
+DECLARE
+   l_collect_id varchar2(32);
+BEGIN
+   l_collect_id := pkg_dbinv_collect_run.register_from_staging('MSSQL');
+   dbms_output.put_line('COLLECT_RUN_ID=' || l_collect_id);
+END;
+/
+
+-- Commit final pour valider tous les chargements et le journal
 COMMIT;
 EXIT;
 SQLCL_SESSION
@@ -183,15 +240,6 @@ SQLCL_SESSION
 # Analyse du log
 # =============================================================================
 log "Analyse du log de chargement..."
-
-send_error_mail() {
-    local subject="$1" body="$2"
-    mailx -s "${subject}" "${MAIL_TO}" <<EOF
-${body}
-
-Log complet : ${LOG_FILE}
-EOF
-}
 
 if [[ "${SQLCL_EXIT}" -ne 0 ]]; then
     log "SQLcl a terminé avec une erreur (code ${SQLCL_EXIT}) — voir ${LOG_FILE}"
@@ -207,14 +255,17 @@ parse_load_log "${LOG_FILE}" || {
 }
 
 # =============================================================================
-# Archivage des fichiers .csv MSSQL
+# Archivage des fichiers .csv MSSQL (#24)
 # =============================================================================
-# Desactive (DBINVENTORY_ARCHIVE=0) par les chargements de test : ils relisent
-# les CSV que le chargement de production a deja archives.
+# Le passage chargé : celui que le journal vient d'enregistrer LOADED.
+COLLECT_RUN_ID="$(tr -d '\r' < "${LOG_FILE}" | sed -n 's/^COLLECT_RUN_ID=//p' | tail -1)"
+log "Passage chargé : ${COLLECT_RUN_ID:-aucun collect_id dans le staging}"
+
+# Desactive (DBINVENTORY_ARCHIVE=0) par les chargements de test, qui relisent
+# les CSV que le chargement de production a deja archives, et par le retour
+# arriere, qui recharge une archive : le passage est enregistre quand meme.
 if [[ "${DBINVENTORY_ARCHIVE:-1}" == "1" ]]; then
-    DIR_TIME=$(date '+%y%m%d%H%M%S')
-    mkdir -p "../collect/${DIR_TIME}"
-    cp ../collect/mssql*.csv "../collect/${DIR_TIME}/"
-    log "Fichiers archivés dans ../collect/${DIR_TIME}/"
+    archive_run mssql "${COLLECT_RUN_ID}" 'mssql*.csv'
+    purge_archives mssql "${COLLECT_RUN_ID}"
 fi
 log "Chargement terminé."

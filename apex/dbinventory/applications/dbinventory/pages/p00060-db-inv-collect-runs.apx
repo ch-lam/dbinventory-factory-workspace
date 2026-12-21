@@ -1,0 +1,433 @@
+page 60 (
+    name: DB Inv. - Collect Runs
+    alias: DB-INV-COLLECT-RUNS
+    title: DB Inv. - Collect Runs
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    navigation {
+        cursorFocus: doNotFocusCursor
+    }
+    css {
+        fileUrls: [
+            #APP_FILES#css/dbinv-palette.css
+        ]
+        inline:
+            ```css
+            .dbinv-run-status { display: inline-block; min-width: 96px; padding: 2px 8px; border: 1px solid var(--dbinv-neutral); border-radius: 10px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-align: center; color: var(--dbinv-neutral); }
+            .dbinv-run-status--loaded { background-color: var(--dbinv-ok); border-color: var(--dbinv-ok); color: var(--dbinv-card); }
+            .dbinv-run-status--superseded { border-color: var(--dbinv-neutral); color: var(--dbinv-neutral); }
+            .dbinv-run-status--retired { border-color: var(--dbinv-crit); color: var(--dbinv-crit); text-decoration: line-through; }
+            ```
+    }
+    security {
+        pageAccessProtection: argumentsMustHaveChecksum
+        formAutoComplete: false
+    }
+
+    region page-title (
+        name: DB Inv. - Collect Runs
+        type: staticContent
+        layout {
+            sequence: 1
+            slot: body
+        }
+        appearance {
+            template: @/title-bar
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region collect-runs-help (
+        name: About
+        type: staticContent
+        source {
+            htmlCode:
+                ```
+                <p>The journal of the collect runs loaded into the inventory, one line per run and engine. The <strong>LOADED</strong> run of an engine is the one whose data is in the inventory today; a <strong>SUPERSEDED</strong> run was replaced by a later load and is still valid; a <strong>RETIRED</strong> run was withdrawn as incorrect and is never loaded again.</p>
+                <p>This page is read-only. Withdrawing a run is done with <code>rollback_collect.sh</code> on the collect server.</p>
+                ```
+        }
+        layout {
+            sequence: 3
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region collect-runs-filter (
+        name: Filter
+        type: staticContent
+        layout {
+            sequence: 5
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+    )
+
+    region collect-runs (
+        name: Collect Runs
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select r.engine,
+                       r.collect_id,
+                       to_char(r.started_at, 'YYYY-MM-DD HH24:MI:SS') started,
+                       to_char(r.ended_at, 'YYYY-MM-DD HH24:MI:SS') ended,
+                       case
+                          when r.started_at is not null
+                           and r.ended_at >= r.started_at
+                          then case
+                                  when r.ended_at - r.started_at >= 1
+                                  then trunc(r.ended_at - r.started_at) || 'd '
+                               end
+                               || to_char(trunc(sysdate) + mod(r.ended_at - r.started_at, 1), 'HH24:MI:SS')
+                       end duration,
+                       r.target_count,
+                       r.failed_count,
+                       r.status,
+                       lower(r.status) status_class,
+                       to_char(r.loaded_at, 'YYYY-MM-DD HH24:MI:SS') loaded,
+                       to_char(r.retired_at, 'YYYY-MM-DD HH24:MI:SS') retired,
+                       r.retired_by,
+                       r.retired_reason
+                  from collect_run r
+                 where ( :P60_ENGINE is null
+                          or r.engine = :P60_ENGINE )
+                   and ( :P60_STATUS is null
+                          or r.status = :P60_STATUS )
+                 order by r.engine,
+                          coalesce(r.started_at,
+                                   pkg_dbinv_collect_run.collect_id_time(r.collect_id),
+                                   r.loaded_at) desc,
+                          r.collect_id desc
+                ```
+            pageItemsToSubmit: [
+                P60_ENGINE
+                P60_STATUS
+            ]
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: #DEFAULT#
+        }
+        reportLayout {
+            numberOfRows: 50
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--horizontalBorders
+            ]
+        }
+        pagination {
+            type: rowRangesXToYOfZWithPagination
+        }
+        messages {
+            whenNoDataFound: No collect run has been loaded yet.
+        }
+        comments {
+            comments: Read-only journal of collect_run (#24), written only by pkg_dbinv_collect_run from the collect server (loaders and rollback_collect.sh). Sorted by engine, then most recent run first: started_at, else the time carried by the collect_id, else loaded_at. The status badge is drawn by the htmlExpression of STATUS from two raw values (STATUS and the hidden STATUS_CLASS, lower-case status code); no tag is built in SQL. Colours come from css/dbinv-palette.css, loaded before the inline CSS of the page.
+        }
+
+        column COLLECT_ID (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: Collect ID
+            }
+            layout {
+                sequence: 20
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column DURATION (
+            reportColumnQueryId: 5
+            derivedColumn: N
+            heading {
+                heading: Duration
+                alignment: center
+            }
+            layout {
+                sequence: 50
+                columnAlignment: center
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column ENDED (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: Ended
+                alignment: center
+            }
+            layout {
+                sequence: 40
+                columnAlignment: center
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column ENGINE (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: Engine
+            }
+            layout {
+                sequence: 10
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column FAILED_COUNT (
+            reportColumnQueryId: 7
+            derivedColumn: N
+            heading {
+                heading: Failed Targets
+                alignment: end
+            }
+            layout {
+                sequence: 70
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column LOADED (
+            reportColumnQueryId: 10
+            derivedColumn: N
+            heading {
+                heading: Loaded At
+                alignment: center
+            }
+            layout {
+                sequence: 90
+                columnAlignment: center
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column RETIRED (
+            reportColumnQueryId: 11
+            derivedColumn: N
+            heading {
+                heading: Retired At
+                alignment: center
+            }
+            layout {
+                sequence: 100
+                columnAlignment: center
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column RETIRED_BY (
+            reportColumnQueryId: 12
+            derivedColumn: N
+            heading {
+                heading: Retired By
+            }
+            layout {
+                sequence: 110
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column RETIRED_REASON (
+            reportColumnQueryId: 13
+            derivedColumn: N
+            heading {
+                heading: Reason
+            }
+            layout {
+                sequence: 120
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column STARTED (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Started
+                alignment: center
+            }
+            layout {
+                sequence: 30
+                columnAlignment: center
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column STATUS (
+            reportColumnQueryId: 8
+            derivedColumn: N
+            heading {
+                heading: Status
+                alignment: center
+            }
+            layout {
+                sequence: 80
+                columnAlignment: center
+            }
+            columnFormatting {
+                htmlExpression:
+                    ```html
+                    <span class="dbinv-run-status dbinv-run-status--#STATUS_CLASS#">#STATUS#</span>
+                    ```
+            }
+            sorting {
+                sortable: false
+            }
+            comments {
+                comments: LOADED = the current run of the engine (filled green badge). SUPERSEDED = replaced by a later load, still valid (grey outline). RETIRED = withdrawn as incorrect (red outline, struck through).
+            }
+        )
+
+        column STATUS_CLASS (
+            reportColumnQueryId: 9
+            derivedColumn: N
+            type: hidden
+            layout {
+                sequence: 130
+            }
+        )
+
+        column TARGET_COUNT (
+            reportColumnQueryId: 6
+            derivedColumn: N
+            heading {
+                heading: Targets
+                alignment: end
+            }
+            layout {
+                sequence: 60
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+    )
+
+    pageItem P60_ENGINE (
+        type: selectList
+        label {
+            label: Engine
+            alignment: left
+        }
+        lov {
+            type: sharedComponent
+            lov: @collect-run-engine
+            displayNullValue: false
+        }
+        layout {
+            sequence: 10
+            region: @collect-runs-filter
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+        }
+        help {
+            helpText: Restrict the journal to the runs of a single engine.
+        }
+    )
+
+    pageItem P60_STATUS (
+        type: selectList
+        label {
+            label: Status
+            alignment: left
+        }
+        lov {
+            type: sharedComponent
+            lov: @collect-run-status
+            displayNullValue: false
+        }
+        layout {
+            sequence: 20
+            region: @collect-runs-filter
+            slot: regionBody
+            alignment: left
+        }
+        appearance {
+            template: @/optional-floating
+            templateOptions: #DEFAULT#
+        }
+        help {
+            helpText: LOADED is the current run of each engine; RETIRED runs were withdrawn by rollback_collect.sh.
+        }
+    )
+
+    dynamicAction refresh-collect-runs (
+        name: Refresh Collect Runs
+        execution {
+            sequence: 10
+        }
+        when {
+            event: change
+            selectionType: items
+            items: [
+                P60_ENGINE
+                P60_STATUS
+            ]
+        }
+
+        action native-refresh (
+            action: refresh
+            affectedElements {
+                selectionType: region
+                region: @collect-runs
+            }
+            execution {
+                sequence: 10
+                fireOnInit: false
+            }
+        )
+
+    )
+
+)

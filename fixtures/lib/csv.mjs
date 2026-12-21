@@ -39,10 +39,15 @@ export function fmtDay (d) {
    return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`;
 }
 
-// COLL_ID_YYYYMMDD : exactement 16 caractères, la largeur de la colonne.
+// COLL_ID_YYYYMMDD_HH24MISS : un identifiant par passage d'un moteur (#24), au
+// format de get_info_<moteur>_all.sh. 23 caractères, colonne de 32. L'heure
+// vient de la date passée, en UTC : le jeu la fixe (world.json, collectTime),
+// pour que le jeu et la référence ne bougent pas d'une génération à l'autre.
+// v_entity_collect_date n'en lit que la date (substr 9, 8).
 export function collectId (d) {
    const p = (n) => String(n).padStart(2, '0');
-   return `COLL_ID_${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}`;
+   return `COLL_ID_${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}`
+        + `_${p(d.getUTCHours())}${p(d.getUTCMinutes())}${p(d.getUTCSeconds())}`;
 }
 
 export const DEFAULT_FORMAT = { delimiter: ',', quoted: true, header: false };

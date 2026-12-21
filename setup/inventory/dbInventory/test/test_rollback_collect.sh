@@ -67,7 +67,7 @@ export DBINVENTORY_CONN_NAME=FAKE_CONN DBINVENTORY_ENV_FILE="${T}/absent.env"
 prepare() {
     rm -rf "${T}/bin" "${T}/collect" "${T}/sql_calls" "${T}/retire.sql" "${T}/load_calls" "${T}/compute_calls"
     mkdir -p "${T}/bin" "${T}/collect/mssql/${GOOD}" "${T}/collect/mssql/${BAD}"
-    cp "${BIN_SRC}/rollback_collect.sh" "${BIN_SRC}/_dbinventory_env.sh" "${T}/bin/"
+    cp "${BIN_SRC}/rollback_collect.sh" "${BIN_SRC}/_dbinventory_env.sh" "${BIN_SRC}/_collect_guard.sh" "${T}/bin/"
     cat > "${T}/bin/load_info_mssql.sh" <<'FAKE'
 #!/bin/bash
 { echo "ARCHIVE=${DBINVENTORY_ARCHIVE:-}"; cat ../collect/mssql_hosts.csv; } >> "${FAKE_DIR}/load_calls"

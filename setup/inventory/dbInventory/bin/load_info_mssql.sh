@@ -22,6 +22,8 @@ source "${SCRIPT_DIR}/_dbinventory_env.sh"
 dbinv_sqlcl_args
 # Archive par passage et purge à 30 jours (#24).
 source "${SCRIPT_DIR}/_collect_archive.sh"
+# Refus d'un passage RETIRED avant le TRUNCATE (#24).
+source "${SCRIPT_DIR}/_collect_guard.sh"
 
 # Les LOAD lisent ../collect en chemin RELATIF, que SQLcl resout depuis son
 # repertoire courant. Sous cron ce n'est pas bin/ : on s'y place. Un chemin
@@ -79,6 +81,12 @@ parse_load_log() {
 # =============================================================================
 log "Chargement des fichiers .csv MSSQL dans Oracle..."
 log "Log : ${LOG_FILE}"
+
+# Un passage retiré (RETIRED) est refusé ICI, avant toute écriture : le TRUNCATE
+# ci-dessous est du DDL, validé même si register_from_staging refuse ensuite le
+# passage (ORA-20803), et le staging resterait vide. Code 3 : refus, 1 : journal
+# illisible ; dans les deux cas rien n'est écrit (_collect_guard.sh).
+collect_guard mssql || exit $?
 
 # Métadonnées du passage (#24), écrites par get_info_mssql_all.sh. Une archive
 # d'avant #24, ou un collecteur lancé seul, n'en a pas : un fichier vide les

@@ -69,6 +69,13 @@ create or replace package pkg_dbinv_collect_run as
       p_retired_by varchar2 default null
    );
 
+   -- The status of a run in the journal (LOADED, SUPERSEDED or RETIRED), or
+   -- null when the journal does not know it. Read only. The loaders call it
+   -- BEFORE their TRUNCATE, to refuse a RETIRED run while the staging is
+   -- still intact (register_run's -20803 comes after the TRUNCATE, which a
+   -- rollback does not undo).
+   function run_status ( p_engine varchar2, p_collect_id varchar2 ) return varchar2;
+
    -- The LOADED run of the engine, or null.
    function current_run ( p_engine varchar2 ) return varchar2;
 

@@ -167,6 +167,9 @@ Choix du responsable, repris du dépôt `dbinventory` :
   du moteur seul dans `collect/`, `DBINVENTORY_ARCHIVE=0` loader, `retire_run`, puis
   `compute_info_all.sh` à `--snapshot-date`, passée par `DBINVENTORY_SNAPSHOT_DATE`) ; tout refus
   sort avant d'écrire, un chargement en échec remet les CSV d'avant ; `test/test_rollback_collect.sh`.
+  Un loader refuse un passage RETIRED avant le TRUNCATE (`_collect_guard.sh`, lecture par
+  `run_status`, code 3, rien d'écrit) ; le TRUNCATE valide le staging même si la suite échoue, donc
+  le -20803 de `register_run` seul laisserait le staging vide. `test/test_load_guard.sh`.
   Second passage du jeu : `fixtures/load_fixtures.sh --second-run mssql|postgres`.
 - **MR empilées** : une MR dont la base vient d'être mergée se re-cible sur `main`, sinon elle
   se merge dans une branche morte. C'est arrivé à la PR #42 de `dbinventory`.

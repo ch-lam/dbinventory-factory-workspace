@@ -155,11 +155,35 @@ if [[ -n "${SECOND_RUN}" ]]; then
     log "Génération du second passage ${SECOND_RUN}..."
     node "${SCRIPT_DIR}/generate.mjs" "${SECOND_DIR}" --second-run "${SECOND_RUN}"
     mkdir -p "${COLLECT_DIR}"
+    # Les CSV du moteur d'avant sont gardés de côté : un chargement en échec
+    # (passage RETIRED refusé, erreur de LOAD) les remet en place, comme
+    # rollback_collect.sh, pour que collect/ décrive encore le staging.
+    BEFORE_DIR="${SECOND_DIR}/collect_before"
+    mkdir -p "${BEFORE_DIR}"
+    shopt -s nullglob
+    BEFORE_FILES=( "${COLLECT_DIR}/${SECOND_RUN}"_*.csv )
+    shopt -u nullglob
+    if [[ ${#BEFORE_FILES[@]} -gt 0 ]]; then cp -p "${BEFORE_FILES[@]}" "${BEFORE_DIR}/"; fi
     rm -f "${COLLECT_DIR}/${SECOND_RUN}"_*.csv
     cp "${SECOND_DIR}/${SECOND_RUN}"_*.csv "${COLLECT_DIR}/"
     export DBINVENTORY_CONN_NAME="${DB_CONN}"
     log "Chargement du second passage ${SECOND_RUN}..."
-    ( cd "${BIN_DIR}" && "./load_info_${SECOND_RUN}.sh" )
+    LOAD_RC=0
+    ( cd "${BIN_DIR}" && "./load_info_${SECOND_RUN}.sh" ) || LOAD_RC=$?
+    if [[ "${LOAD_RC}" -ne 0 ]]; then
+        rm -f "${COLLECT_DIR}/${SECOND_RUN}"_*.csv
+        if [[ ${#BEFORE_FILES[@]} -gt 0 ]]; then cp -p "${BEFORE_DIR}/${SECOND_RUN}"_*.csv "${COLLECT_DIR}/"; fi
+        echo "ERREUR: le chargement du second passage ${SECOND_RUN} a échoué (code ${LOAD_RC})." >&2
+        echo "  collect/${SECOND_RUN}_*.csv : les ${#BEFORE_FILES[@]} fichier(s) d'avant sont remis en place." >&2
+        if [[ "${LOAD_RC}" -eq 3 ]]; then
+            echo "  Passage RETIRED refusé avant toute écriture : staging et journal inchangés." >&2
+        else
+            echo "  Le staging ${SECOND_RUN} peut être vide ou partiel (le loader commence par TRUNCATE)." >&2
+            echo "  Recharger le passage d'avant : cd ${BIN_DIR} && DBINVENTORY_ARCHIVE=0 DBINVENTORY_CONN_NAME=${DB_CONN} ./load_info_${SECOND_RUN}.sh" >&2
+        fi
+        echo "  L ETL n a pas tourné." >&2
+        exit 1
+    fi
     run_etl "${SNAPSHOT}"
     log "Terminé. Journal : select * from collect_run order by engine, loaded_at;"
     exit 0

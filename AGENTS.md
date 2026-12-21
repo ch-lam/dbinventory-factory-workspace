@@ -163,6 +163,10 @@ Choix du responsable, repris du dépôt `dbinventory` :
   sauf celui du passage courant, et des anciens `collect/<yymmddHHMMSS>/`
   (`_collect_archive.sh`). `DBINVENTORY_ARCHIVE=0` : ni archive ni purge, passage enregistré
   quand même. Un loader exige `V__011` et le package dans la base visée (prod **et** test).
+  Retour arrière : `bin/rollback_collect.sh <moteur> [collect_id] --reason …` (recopie l'archive
+  du moteur seul dans `collect/`, `DBINVENTORY_ARCHIVE=0` loader, `retire_run`, puis
+  `compute_info_all.sh` à `--snapshot-date`, passée par `DBINVENTORY_SNAPSHOT_DATE`) ; tout refus
+  sort avant d'écrire, un chargement en échec remet les CSV d'avant ; `test/test_rollback_collect.sh`.
   Second passage du jeu : `fixtures/load_fixtures.sh --second-run mssql|postgres`.
 - **MR empilées** : une MR dont la base vient d'être mergée se re-cible sur `main`, sinon elle
   se merge dans une branche morte. C'est arrivé à la PR #42 de `dbinventory`.

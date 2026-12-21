@@ -10,6 +10,10 @@
 # vide ou partiel, et les scores calcules dessus seraient faux.
 # dbInventory_all.sh fait respecter cet ordre.
 #
+# DBINVENTORY_SNAPSHOT_DATE (YYYY-MM-DD, facultatif) : date du snapshot passee
+# a load_all. Sans elle, le defaut des packages, trunc(sysdate). C'est ce qui
+# permet a rollback_collect.sh de recalculer a la date du jeu en DEMO.
+#
 # =============================================================================
 set -euo pipefail
 
@@ -23,6 +27,16 @@ source "${SCRIPT_DIR}/_dbinventory_env.sh"
 dbinv_sqlcl_args
 cd "${SCRIPT_DIR}"
 MAIL_TO="lambert.christophe@chl.lu"
+
+# ── Date du snapshot (facultative) ────────────────────────────────────────────
+SNAPSHOT_ARG=""
+if [[ -n "${DBINVENTORY_SNAPSHOT_DATE:-}" ]]; then
+    if [[ ! "${DBINVENTORY_SNAPSHOT_DATE}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+        echo "ERREUR: DBINVENTORY_SNAPSHOT_DATE='${DBINVENTORY_SNAPSHOT_DATE}' — YYYY-MM-DD attendu." >&2
+        exit 2
+    fi
+    SNAPSHOT_ARG="(to_date('${DBINVENTORY_SNAPSHOT_DATE}', 'YYYY-MM-DD'))"
+fi
 
 # ── Log ───────────────────────────────────────────────────────────────────────
 LOG_DIR="${SCRIPT_DIR}/logs"
@@ -45,9 +59,12 @@ EOF
 # =============================================================================
 log "ETL inventaire puis scoring..."
 log "Log : ${LOG_FILE}"
+log "Date du snapshot : ${DBINVENTORY_SNAPSHOT_DATE:-du jour (trunc(sysdate))}"
 
+# Heredoc non protege pour y placer SNAPSHOT_ARG : la session ne contient aucun
+# autre « $ » ni accent grave.
 SQLCL_EXIT=0
-sql "${SQLCL_ARGS[@]}" <<'SQLCL_SESSION' 2>&1 | tee "${LOG_FILE}" || SQLCL_EXIT="${PIPESTATUS[0]}"
+sql "${SQLCL_ARGS[@]}" <<SQLCL_SESSION 2>&1 | tee "${LOG_FILE}" || SQLCL_EXIT="${PIPESTATUS[0]}"
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
 SET FEEDBACK ON
 SET ECHO     ON
@@ -56,8 +73,8 @@ ALTER SESSION SET NLS_DATE_FORMAT      = 'YYYY-MM-DD HH24:MI:SS';
 ALTER SESSION SET NLS_TIMESTAMP_FORMAT = 'YYYY-MM-DD HH24:MI:SS.FF';
 
 Begin
-  pkg_dbinv_inventory.load_all;
-  pkg_dbinv_scoring.load_all;
+  pkg_dbinv_inventory.load_all${SNAPSHOT_ARG};
+  pkg_dbinv_scoring.load_all${SNAPSHOT_ARG};
 End;
 /
 COMMIT;

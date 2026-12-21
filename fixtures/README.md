@@ -83,6 +83,25 @@ l'hôte, et retirer une cible y laisserait des lignes qu'aucune collecte réelle
 cible. On revient au premier passage par le retour arrière (`rollback_collect.sh`), ou en
 rechargeant le jeu complet (`load_fixtures.sh` sans l'option).
 
+### Exercer le retour arrière (#24)
+
+```bash
+./fixtures/load_fixtures.sh DEMO_DBINVENTORY_dbinventory                      # 1er passage, archivé
+./fixtures/load_fixtures.sh DEMO_DBINVENTORY_dbinventory --second-run mssql   # 2e passage, une cible en moins
+DBINVENTORY_CONN_NAME=DEMO_DBINVENTORY_dbinventory \
+  ./setup/inventory/dbInventory/bin/rollback_collect.sh mssql \
+  --reason "essai du retour arrière" --snapshot-date 2026-09-01 --yes
+./fixtures/check_baseline.sh DEMO_DBINVENTORY_dbinventory                     # vert
+```
+
+`--snapshot-date` est la date du jeu (`snapshotDate` de `world.json`) : sans elle, le calcul
+se ferait à la date du jour et laisserait le snapshot du jeu sur le second passage. Le
+script recharge `collect/mssql/COLL_ID_20260901_020000/`, l'archive que le premier
+`load_fixtures.sh` a laissée, et retire `COLL_ID_20260901_140000`. Au journal :
+`select engine, collect_id, status, retired_by, retired_reason from collect_run order by engine, loaded_at;`
+montre le premier passage `LOADED`, le second `RETIRED`, Oracle et PostgreSQL inchangés.
+Lancer d'abord avec `--dry-run` pour lire le plan.
+
 ---
 
 ## Organisation

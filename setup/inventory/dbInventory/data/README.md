@@ -20,8 +20,10 @@ tar -xzf data/chl_collect_20261110.tgz      # écrit collect/*.csv, ignorés par
 
 cd bin
 export DBINVENTORY_CONN_NAME=DEV_DBINVENTORY_dbinventory
-export DBINVENTORY_ARCHIVE=0                # pas d'archive datée des CSV
+export DBINVENTORY_ARCHIVE=0                # pas d'archive des CSV
 ./load_info_all.sh && ./compute_info_all.sh
 ```
 
 L'archive ne contient pas de `.lst` : l'extraction ne touche aucun fichier versionné.
+
+Cet extrait date d'avant #24 : son `collect_id` est au format jour, et il n'a pas de CSV de métadonnées de passage. Les loaders l'enregistrent quand même au journal des passages, avec ce `collect_id` et rien d'autre ; `v_entity_collect_date` en lit toujours la date.

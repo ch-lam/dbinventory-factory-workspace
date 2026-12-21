@@ -57,7 +57,31 @@ DBINVENTORY_CONN_NAME=DEMO_DBINVENTORY_dbinventory \
 vérifie deux fois : sur le nom de la connexion, puis sur `v_environment_identity` lue dans
 la base elle-même. Le premier contrôle est déclaratif, le second ne l'est pas. Le
 chargement commence par `TRUNCATE` sur tout le staging et vide les 7 tables de faits
-(toutes dates) avant l'ETL, et la donnée du dev n'est pas rejouable depuis cette machine.
+(toutes dates) et le journal des passages (`collect_run`) avant l'ETL, et la donnée du dev
+n'est pas rejouable depuis cette machine.
+
+### Un second passage d'un moteur (#24)
+
+Pour exercer le journal des passages et le retour arrière, sur un jeu déjà chargé :
+
+```bash
+./fixtures/load_fixtures.sh DEMO_DBINVENTORY_dbinventory --second-run mssql   # ou postgres
+```
+
+`generate.mjs <dossier> --second-run mssql` produit, dans un dossier temporaire (jamais
+`out/`), les seuls CSV MSSQL d'un passage du même jour à `secondRunTime`
+(`COLL_ID_20260901_140000`), avec une donnée modifiée : la première cible du périmètre
+(`sqlsrv-tst-01.ghm.lan`, deux instances) ne répond pas. Toutes les lignes qui la nomment
+sont retirées, et le passage compte 1 cible en échec. Le script remplace les CSV MSSQL de
+`collect/`, lance `load_info_mssql.sh` (le passage devient `LOADED`, le premier
+`SUPERSEDED`, archive `collect/mssql/COLL_ID_20260901_140000/`), puis l'ETL à la date du
+jeu, qui remplace le snapshot de cette date (#23). Oracle, PostgreSQL et leurs lignes du
+journal ne bougent pas. Oracle n'est pas proposé : ses tables de sécurité ne nomment pas
+l'hôte, et retirer une cible y laisserait des lignes qu'aucune collecte réelle ne produit.
+
+`check_baseline.sh` est alors **rouge**, c'est attendu : les faits MSSQL ont perdu une
+cible. On revient au premier passage par le retour arrière (`rollback_collect.sh`), ou en
+rechargeant le jeu complet (`load_fixtures.sh` sans l'option).
 
 ---
 
@@ -66,7 +90,7 @@ chargement commence par `TRUNCATE` sur tout le staging et vide les 7 tables de f
 | Fichier | Rôle |
 |---|---|
 | `world.json` | Le parc : graine, dates figées, effectifs, **matrice de défauts** |
-| `generate.mjs` | Point d'entrée : produit 56 CSV + 3 `.lst` |
+| `generate.mjs` | Point d'entrée : produit les CSV du contrat (dont 3 de métadonnées de passage) + 3 `.lst` ; `--second-run` produit un second passage d'un moteur |
 | `lib/contract.mjs` | **L'ordre des colonnes, table par table** — la pièce maîtresse |
 | `lib/csv.mjs` | Écriture CSV : quoting, longueurs, refus de ce qui ne charge pas |
 | `lib/rng.mjs` | Tirage à graine (mulberry32), pour la reproductibilité |
@@ -108,7 +132,9 @@ nombres, et une valeur vide écrite sans rien** (`,,`, jamais `""`).
 `contract.mjs` a été **dérivé du DDL de la base et d'une collecte réelle archivée**, pas
 écrit à la main. Les nombres de champs viennent des 56 fichiers d'un vrai run ; cinq
 fichiers étant vides en production, leur contrat est déduit des scripts de collecte et
-marqué `source: "déduit des scripts"`.
+marqué `source: "déduit des scripts"`. Les trois `<moteur>_collect_run` (#24) le sont aussi :
+ils viennent de `_collect_run.sh` et de `V__011`. Depuis #24, `collect_id` y a la largeur
+de la colonne élargie, 32.
 
 ---
 
@@ -139,8 +165,19 @@ dépend : `dim_host.hostname` vient du FQDN (`collect_target`), `dim_instance.in
 vient de `@@SERVERNAME` (`hostname`), de forme `MACHINE/INSTANCE`. Le collecteur réécrit
 tous les antislashs en slash.
 
-**`collect_id` vaut exactement `COLL_ID_YYYYMMDD`** — 16 caractères, la largeur de la
-colonne.
+**`collect_id` vaut `COLL_ID_YYYYMMDD_HH24MISS`** (#24), le format de
+`get_info_<moteur>_all.sh` : un identifiant par passage d'un moteur, 23 caractères dans une
+colonne de 32. La date est `collectDate`, l'heure `collectTime` de `world.json`
+(`COLL_ID_20260901_020000`), figée comme les dates : le jeu et la référence ne bougent pas
+d'une génération à l'autre. `v_entity_collect_date` n'en lit que la date, donc `data_as_of`
+est le même qu'avec l'ancien format `COLL_ID_YYYYMMDD`, qu'elle lit toujours (vieille archive).
+
+**Chaque moteur a son CSV de métadonnées de passage**, `<moteur>_collect_run.csv`, une ligne
+au format du staging : `collect_id`, moteur, début, fin, nombre de cibles, nombre de cibles en
+échec. Le jeu y met l'heure du `collect_id` en début, 40 minutes plus tard en fin, les lignes
+actives et distinctes du `.lst` en cibles, et aucun échec. `load_info_<moteur>.sh` le charge
+et enregistre le passage au journal (`collect_run`) : après `load_fixtures.sh`, une ligne
+`LOADED` par moteur.
 
 ---
 

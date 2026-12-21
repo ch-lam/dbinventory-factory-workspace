@@ -160,6 +160,42 @@ FAKE_DIR="${T}/fake_empty" collect
 check "status_check : une réponse vide est une instance en erreur" \
     test "${rc_infra}${rc_sec}" = 11 -a "$(grep -c . "${T}/err_infra")" = 3
 
+echo "== Scénario 8 : un passage, un collect_id (#24)"
+# Une horloge qui avance d'une seconde à chaque lecture du collect_id : deux
+# collecteurs qui le génèreraient chacun auraient deux identifiants.
+prepare
+mkdir -p "${T}/fake_clock"; echo 0 > "${T}/clock"
+cat > "${T}/fake_clock/date" <<FAKE
+#!/bin/bash
+if [[ "\$*" == "+%Y%m%d_%H%M%S" ]]; then
+    n=\$(( \$(cat "${T}/clock") + 1 )); echo \$n > "${T}/clock"
+    printf '20261130_0930%02d\n' "\$n"; exit 0
+fi
+exec "${HERE}/fake/date" "\$@"
+FAKE
+chmod +x "${T}/fake_clock/date"
+export DBINVENTORY_ENV_FILE="${T}/.env" FAKE_SQLCMD_TRACE="${T}/trace" FAKE_MAIL_OUT="${T}/mail"
+export FAKE_SQLCMD_DOWN="bravo.test,1434"
+( cd "${T}/bin" && PATH="${T}/fake_clock:${HERE}/fake:${PATH}" ./get_info_mssql_all.sh > "${T}/out_all" 2>&1 ); rc_all=$?
+unset FAKE_SQLCMD_DOWN
+meta="${T}/collect/mssql_collect_run.csv"
+check "#24 : sortie 1 (bravo injoignable), métadonnées écrites" test "${rc_all}" = 1 -a -s "${meta}"
+check "#24 : un seul collect_id dans tous les CSV du passage, celui des métadonnées" \
+    bash -c "test \"\$(cut -d, -f1 ${T}/collect/*.csv | sort -u)\" = '\"COLL_ID_20261130_093001\"'"
+check "#24 : métadonnées = moteur, début (heure du collect_id), fin, 3 cibles, 1 en échec" \
+    test "$(cat "${meta}")" = '"COLL_ID_20261130_093001","MSSQL","2026-11-30 09:30:01","2026-11-30 09:45:00","3","1"'
+check "#24 : la cible en échec vient des deux collecteurs (journal du passage)" \
+    test "$(grep -c 'bravo.test,1434' "${T}/collect/mssql_run_errors.lst")" = 2
+# Lancés seuls, chaque collecteur a son identifiant, et les métadonnées d'un
+# passage précédent disparaissent : elles ne décrivent plus les CSV.
+( cd "${T}/bin" && PATH="${T}/fake_clock:${HERE}/fake:${PATH}" ./get_info_mssql.sh > /dev/null 2>&1 )
+( cd "${T}/bin" && PATH="${T}/fake_clock:${HERE}/fake:${PATH}" ./get_info_mssql_security.sh > /dev/null 2>&1 )
+id_inv="$(cut -d, -f1 "${T}/collect/mssql_hosts.csv" | sort -u)"
+id_sec="$(cut -d, -f1 "${T}/collect/mssql_security_sa.csv" | sort -u)"
+check "#24 : lancé seul, un collecteur génère son propre collect_id et efface les métadonnées" \
+    bash -c "test ! -f ${meta} && [[ '${id_inv}' == '\"COLL_ID_20261130_0930'??'\"' && '${id_sec}' == '\"COLL_ID_20261130_0930'??'\"' ]] \
+             && [[ '${id_inv}' != '${id_sec}' && '${id_inv}' != '\"COLL_ID_20261130_093001\"' ]]"
+
 echo
 if ((fails)); then echo "ÉCHEC : ${fails} contrôle(s) en échec"; exit 1; fi
 echo "OK : tous les contrôles passent"

@@ -10,6 +10,9 @@
 #                precedent (les loaders les copient sans les deplacer) : ils
 #                portent leur propre collect_id, donc leur date, et la fraicheur
 #                des scores (fact_scoring.data_as_of) le montre.
+#                Rechargés, ils redonnent le meme passage au journal (meme
+#                collect_id, toujours LOADED, sans doublon) ; des metadonnees de
+#                passage qui ne nomment pas ce collect_id sont ignorees (#24).
 #   chargement -> un echec ARRETE la chaine. Chaque loader commence par TRUNCATE :
 #                apres un echec, le staging du moteur est vide ou partiel, et
 #                les scores calcules dessus seraient faux. On garde ceux de la

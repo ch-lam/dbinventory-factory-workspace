@@ -6,7 +6,7 @@ export const CONTRACT = {
   oracle_hosts: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "environment", type: "varchar2", len: 80 },
       { name: "license_type", type: "varchar2", len: 200 },
       { name: "hostname", type: "varchar2", len: 400 },
@@ -19,7 +19,7 @@ export const CONTRACT = {
   oracle_users: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "hostname", type: "varchar2", len: 400 },
       { name: "instance_name", type: "varchar2", len: 200 },
       { name: "pdb_name", type: "varchar2", len: 200 },
@@ -32,7 +32,7 @@ export const CONTRACT = {
   oracle_services: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "hostname", type: "varchar2", len: 400 },
       { name: "instance_name", type: "varchar2", len: 200 },
       { name: "pdb_name", type: "varchar2", len: 200 },
@@ -43,7 +43,7 @@ export const CONTRACT = {
   oracle_pdbs: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "hostname", type: "varchar2", len: 400 },
       { name: "instance_name", type: "varchar2", len: 200 },
       { name: "pdb_name", type: "varchar2", len: 200 },
@@ -54,7 +54,7 @@ export const CONTRACT = {
   oracle_databases: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "environment", type: "varchar2", len: 80 },
       { name: "license_type", type: "varchar2", len: 200 },
       { name: "hostname", type: "varchar2", len: 400 },
@@ -79,7 +79,7 @@ export const CONTRACT = {
   oracle_dataguard: {
     engine: "oracle", source: "déduit des scripts",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "primary_db", type: "varchar2", len: 400 },
       { name: "standby_db", type: "varchar2", len: 400 },
       { name: "pdb_list_impacted", type: "varchar2", len: 4000 },
@@ -91,7 +91,7 @@ export const CONTRACT = {
   oracle_psu: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "db_name", type: "varchar2", len: 200 },
       { name: "db_version", type: "varchar2", len: 200 },
       { name: "psu_applied", type: "varchar2", len: 800 },
@@ -101,7 +101,7 @@ export const CONTRACT = {
   oracle_lms: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "grouping_id", type: "number", prec: 1, scale: 0 },
       { name: "con_id", type: "number", prec: 5, scale: 0 },
       { name: "db_pdb_name", type: "varchar2", len: 200 },
@@ -118,7 +118,7 @@ export const CONTRACT = {
   oracle_client_version: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "db_name", type: "varchar2", len: 200 },
       { name: "db_version", type: "varchar2", len: 200 },
       { name: "environment", type: "varchar2", len: 200 },
@@ -136,7 +136,7 @@ export const CONTRACT = {
   oracle_backup: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "db_name", type: "varchar2", len: 200 },
       { name: "environment", type: "varchar2", len: 80 },
       { name: "backup_type", type: "varchar2", len: 200 },
@@ -150,7 +150,7 @@ export const CONTRACT = {
   oracle_sec_admin_high_privs: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "db_name", type: "varchar2", len: 200 },
       { name: "username", type: "varchar2", len: 200 },
     ],
@@ -159,7 +159,7 @@ export const CONTRACT = {
   oracle_sec_default_user_pwd: {
     engine: "oracle", source: "déduit des scripts",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "db_name", type: "varchar2", len: 200 },
       { name: "pdb_name", type: "varchar2", len: 200 },
       { name: "username", type: "varchar2", len: 200 },
@@ -169,7 +169,7 @@ export const CONTRACT = {
   oracle_sec_high_role_privs: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "db_name", type: "varchar2", len: 200 },
       { name: "pdb_name", type: "varchar2", len: 200 },
       { name: "username", type: "varchar2", len: 200 },
@@ -180,7 +180,7 @@ export const CONTRACT = {
   oracle_sec_high_sys_privs: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "db_name", type: "varchar2", len: 200 },
       { name: "pdb_name", type: "varchar2", len: 200 },
       { name: "username", type: "varchar2", len: 200 },
@@ -191,7 +191,7 @@ export const CONTRACT = {
   oracle_sec_high_tab_privs: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "db_name", type: "varchar2", len: 200 },
       { name: "pdb_name", type: "varchar2", len: 200 },
       { name: "username", type: "varchar2", len: 200 },
@@ -202,7 +202,7 @@ export const CONTRACT = {
   oracle_security_profile: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "db_name", type: "varchar2", len: 200 },
       { name: "pdb_name", type: "varchar2", len: 200 },
       { name: "profile", type: "varchar2", len: 200 },
@@ -214,7 +214,7 @@ export const CONTRACT = {
   oracle_sec_default_profile: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "db_name", type: "varchar2", len: 200 },
       { name: "pdb_name", type: "varchar2", len: 200 },
       { name: "username", type: "varchar2", len: 200 },
@@ -226,7 +226,7 @@ export const CONTRACT = {
   oracle_security_parameter: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "db_name", type: "varchar2", len: 200 },
       { name: "parameter_value", type: "varchar2", len: 4000 },
       { name: "parameter_name", type: "varchar2", len: 200 },
@@ -236,7 +236,7 @@ export const CONTRACT = {
   oracle_security_audit_enable: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "db_name", type: "varchar2", len: 200 },
       { name: "pdb_name", type: "varchar2", len: 200 },
       { name: "audit_parameter", type: "varchar2", len: 200 },
@@ -247,7 +247,7 @@ export const CONTRACT = {
   oracle_security_tablespace: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "db_name", type: "varchar2", len: 200 },
       { name: "pdb_name", type: "varchar2", len: 200 },
       { name: "tablespace_name", type: "varchar2", len: 400 },
@@ -258,7 +258,7 @@ export const CONTRACT = {
   oracle_sec_usermig_tbl_exist: {
     engine: "oracle", source: "déduit des scripts",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "db_name", type: "varchar2", len: 200 },
       { name: "pdb_name", type: "varchar2", len: 200 },
       { name: "owner", type: "varchar2", len: 120 },
@@ -269,7 +269,7 @@ export const CONTRACT = {
   oracle_sec_network_encryption: {
     engine: "oracle", source: "déduit des scripts",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "db_name", type: "varchar2", len: 200 },
       { name: "sqlnet_encryption", type: "varchar2", len: 800 },
     ],
@@ -278,7 +278,7 @@ export const CONTRACT = {
   oracle_sec_net_enc_audit: {
     engine: "oracle", source: "déduit des scripts",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "db_name", type: "varchar2", len: 200 },
       { name: "pdb_name", type: "varchar2", len: 512 },
       { name: "record_type", type: "varchar2", len: 40 },
@@ -295,7 +295,7 @@ export const CONTRACT = {
   oracle_size_usage: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "db_name", type: "varchar2", len: 200 },
       { name: "pdb_name", type: "varchar2", len: 200 },
       { name: "tablespace_name", type: "varchar2", len: 800 },
@@ -306,7 +306,7 @@ export const CONTRACT = {
   oracle_size_usage_seg: {
     engine: "oracle", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "db_name", type: "varchar2", len: 200 },
       { name: "pdb_name", type: "varchar2", len: 200 },
       { name: "tablespace_name", type: "varchar2", len: 800 },
@@ -314,11 +314,26 @@ export const CONTRACT = {
     ],
     omitted: ["date_value"]
   },
+  // Métadonnées du passage (#24), écrites par get_info_oracle_all.sh
+  // (_collect_run.sh) : une ligne, chargée par load_info_oracle.sh, lue par
+  // pkg_dbinv_collect_run.register_from_staging.
+  oracle_collect_run: {
+    engine: "oracle", source: "déduit des scripts (#24)",
+    fields: [
+      { name: "collect_id", type: "varchar2", len: 32 },
+      { name: "engine", type: "varchar2", len: 16 },
+      { name: "started_at", type: "date", len: 7 },
+      { name: "ended_at", type: "date", len: 7 },
+      { name: "target_count", type: "number", prec: 6, scale: 0 },
+      { name: "failed_count", type: "number", prec: 6, scale: 0 },
+    ],
+    omitted: ["date_value"]
+  },
   // ---------------------------------------------------------------- mssql
   mssql_hosts: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "collect_port", type: "number", prec: 5, scale: 0 },
       { name: "environment", type: "varchar2", len: 80 },
@@ -348,7 +363,7 @@ export const CONTRACT = {
   mssql_databases: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "collect_port", type: "number", prec: 5, scale: 0 },
       { name: "environment", type: "varchar2", len: 80 },
@@ -374,7 +389,7 @@ export const CONTRACT = {
   mssql_files: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "hostname", type: "varchar2", len: 400 },
       { name: "database_name", type: "varchar2", len: 400 },
@@ -392,7 +407,7 @@ export const CONTRACT = {
   mssql_logins: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "instance_name", type: "varchar2", len: 160 },
       { name: "loginname", type: "varchar2", len: 400 },
@@ -421,7 +436,7 @@ export const CONTRACT = {
   mssql_users: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "instance_name", type: "varchar2", len: 200 },
       { name: "database_name", type: "varchar2", len: 400 },
@@ -438,7 +453,7 @@ export const CONTRACT = {
   mssql_loginwoperm: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "instance_name", type: "varchar2", len: 200 },
       { name: "loginname", type: "varchar2", len: 600 },
@@ -454,7 +469,7 @@ export const CONTRACT = {
   mssql_validatelogin: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "servername", type: "varchar2", len: 600 },
       { name: "sid", type: "varchar2", len: 800 },
@@ -468,7 +483,7 @@ export const CONTRACT = {
   mssql_backup: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "hostname", type: "varchar2", len: 200 },
       { name: "database_name", type: "varchar2", len: 400 },
@@ -482,7 +497,7 @@ export const CONTRACT = {
   mssql_security_auditlevel: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "servername", type: "varchar2", len: 200 },
       { name: "auditlevel", type: "varchar2", len: 200 },
@@ -492,7 +507,7 @@ export const CONTRACT = {
   mssql_security_configoptions: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "servername", type: "varchar2", len: 200 },
       { name: "name", type: "varchar2", len: 800 },
@@ -504,7 +519,7 @@ export const CONTRACT = {
   mssql_security_dbproperties: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "servername", type: "varchar2", len: 200 },
       { name: "db_name", type: "varchar2", len: 200 },
@@ -517,7 +532,7 @@ export const CONTRACT = {
   mssql_security_encryption: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "servername", type: "varchar2", len: 200 },
       { name: "db_name", type: "varchar2", len: 200 },
@@ -530,7 +545,7 @@ export const CONTRACT = {
   mssql_security_groups: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "servername", type: "varchar2", len: 200 },
       { name: "localgroupname", type: "varchar2", len: 200 },
@@ -542,7 +557,7 @@ export const CONTRACT = {
   mssql_security_guestconnect: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "servername", type: "varchar2", len: 200 },
       { name: "db_name", type: "varchar2", len: 200 },
@@ -554,7 +569,7 @@ export const CONTRACT = {
   mssql_security_logins: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "servername", type: "varchar2", len: 200 },
       { name: "login_name", type: "varchar2", len: 400 },
@@ -571,7 +586,7 @@ export const CONTRACT = {
   mssql_security_orphanedusers: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "servername", type: "varchar2", len: 200 },
       { name: "db_name", type: "varchar2", len: 200 },
@@ -582,7 +597,7 @@ export const CONTRACT = {
   mssql_sec_pubperm: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "servername", type: "varchar2", len: 200 },
       { name: "db_name", type: "varchar2", len: 200 },
@@ -595,7 +610,7 @@ export const CONTRACT = {
   mssql_security_registryinfo: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "servername", type: "varchar2", len: 200 },
       { name: "name", type: "varchar2", len: 400 },
@@ -606,7 +621,7 @@ export const CONTRACT = {
   mssql_security_sa: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "servername", type: "varchar2", len: 200 },
       { name: "login_name", type: "varchar2", len: 512 },
@@ -617,7 +632,7 @@ export const CONTRACT = {
   mssql_security_sqlserveraudit: {
     engine: "mssql", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "collect_target", type: "varchar2", len: 200 },
       { name: "servername", type: "varchar2", len: 200 },
       { name: "auditname", type: "varchar2", len: 200 },
@@ -630,11 +645,26 @@ export const CONTRACT = {
     ],
     omitted: ["compliance_score","date_value"]
   },
+  // Métadonnées du passage (#24), écrites par get_info_mssql_all.sh
+  // (_collect_run.sh) : une ligne, chargée par load_info_mssql.sh, lue par
+  // pkg_dbinv_collect_run.register_from_staging.
+  mssql_collect_run: {
+    engine: "mssql", source: "déduit des scripts (#24)",
+    fields: [
+      { name: "collect_id", type: "varchar2", len: 32 },
+      { name: "engine", type: "varchar2", len: 16 },
+      { name: "started_at", type: "date", len: 7 },
+      { name: "ended_at", type: "date", len: 7 },
+      { name: "target_count", type: "number", prec: 6, scale: 0 },
+      { name: "failed_count", type: "number", prec: 6, scale: 0 },
+    ],
+    omitted: ["date_value"]
+  },
   // ---------------------------------------------------------------- postgres
   postgres_hosts: {
     engine: "postgres", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "hostname", type: "varchar2", len: 400 },
       { name: "environment", type: "varchar2", len: 80 },
       { name: "license_type", type: "varchar2", len: 200 },
@@ -653,7 +683,7 @@ export const CONTRACT = {
   postgres_databases: {
     engine: "postgres", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "hostname", type: "varchar2", len: 400 },
       { name: "environment", type: "varchar2", len: 80 },
       { name: "datname", type: "varchar2", len: 400 },
@@ -671,7 +701,7 @@ export const CONTRACT = {
   postgres_replication: {
     engine: "postgres", source: "déduit des scripts",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "hostname", type: "varchar2", len: 400 },
       { name: "db_role", type: "varchar2", len: 80 },
       { name: "peer_addr", type: "varchar2", len: 400 },
@@ -684,7 +714,7 @@ export const CONTRACT = {
   postgres_backup: {
     engine: "postgres", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "hostname", type: "varchar2", len: 400 },
       { name: "archive_mode", type: "varchar2", len: 80 },
       { name: "archived_count", type: "number", prec: 15, scale: 0 },
@@ -699,7 +729,7 @@ export const CONTRACT = {
   postgres_extensions: {
     engine: "postgres", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "hostname", type: "varchar2", len: 400 },
       { name: "datname", type: "varchar2", len: 400 },
       { name: "extname", type: "varchar2", len: 400 },
@@ -710,7 +740,7 @@ export const CONTRACT = {
   postgres_security_parameter: {
     engine: "postgres", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "hostname", type: "varchar2", len: 400 },
       { name: "parameter_name", type: "varchar2", len: 400 },
       { name: "parameter_value", type: "varchar2", len: 2000 },
@@ -720,7 +750,7 @@ export const CONTRACT = {
   postgres_security_roles: {
     engine: "postgres", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "hostname", type: "varchar2", len: 400 },
       { name: "rolname", type: "varchar2", len: 400 },
       { name: "rolsuper", type: "varchar2", len: 4 },
@@ -737,7 +767,7 @@ export const CONTRACT = {
   postgres_sec_role_members: {
     engine: "postgres", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "hostname", type: "varchar2", len: 400 },
       { name: "role_name", type: "varchar2", len: 400 },
       { name: "member_of", type: "varchar2", len: 400 },
@@ -747,7 +777,7 @@ export const CONTRACT = {
   postgres_security_hba_rules: {
     engine: "postgres", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "hostname", type: "varchar2", len: 400 },
       { name: "line_number", type: "number", prec: 10, scale: 0 },
       { name: "rule_type", type: "varchar2", len: 80 },
@@ -761,13 +791,29 @@ export const CONTRACT = {
   postgres_sec_db_privs: {
     engine: "postgres", source: "collecte réelle",
     fields: [
-      { name: "collect_id", type: "varchar2", len: 16 },
+      { name: "collect_id", type: "varchar2", len: 32 },
       { name: "hostname", type: "varchar2", len: 400 },
       { name: "datname", type: "varchar2", len: 400 },
       { name: "grantee", type: "varchar2", len: 400 },
       { name: "privilege_type", type: "varchar2", len: 120 },
     ],
     omitted: ["compliance_score","date_value"]
+  },
+
+  // Métadonnées du passage (#24), écrites par get_info_postgres_all.sh
+  // (_collect_run.sh) : une ligne, chargée par load_info_postgres.sh, lue par
+  // pkg_dbinv_collect_run.register_from_staging.
+  postgres_collect_run: {
+    engine: "postgres", source: "déduit des scripts (#24)",
+    fields: [
+      { name: "collect_id", type: "varchar2", len: 32 },
+      { name: "engine", type: "varchar2", len: 16 },
+      { name: "started_at", type: "date", len: 7 },
+      { name: "ended_at", type: "date", len: 7 },
+      { name: "target_count", type: "number", prec: 6, scale: 0 },
+      { name: "failed_count", type: "number", prec: 6, scale: 0 },
+    ],
+    omitted: ["date_value"]
   },
 
    // ------------------------------------------------------------------ discovery

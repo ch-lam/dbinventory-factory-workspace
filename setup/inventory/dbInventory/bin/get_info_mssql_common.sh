@@ -29,7 +29,19 @@ SQLCMD_LOG="${LOG_DIR}/$(basename "$0" .sh)_$(date '+%Y%m%d_%H%M%S').log"
 SQLCMD_LAST_ERR="$(mktemp)"
 trap 'rm -f "${SQLCMD_LAST_ERR}"' EXIT
 
-collect_id="COLL_ID_$(date +%Y%m%d)"
+# Identifiant du passage de collecte (#24) : COLL_ID_YYYYMMDD_HH24MISS. Il est
+# fixé UNE fois par passage par get_info_mssql_all.sh (DBINV_COLLECT_ID, voir
+# _collect_run.sh), si bien que l'inventaire et la sécurité d'un même passage le
+# partagent. Lancé seul, le collecteur en génère un, et efface les métadonnées
+# d'un passage précédent, qui ne décrivent plus les CSV. Sa date (substr 9, 8)
+# date la donnée derrière un score (v_entity_collect_date).
+# Les collecteurs le préfixent à chaque ligne produite.
+if [[ -n "${DBINV_COLLECT_ID:-}" ]]; then
+    collect_id="${DBINV_COLLECT_ID}"
+else
+    collect_id="COLL_ID_$(date +%Y%m%d_%H%M%S)"
+    rm -f "${LIST_DIR}/mssql_collect_run.csv"
+fi
 echo "Starting collect : $collect_id"
 
 # ── Helpers ───────────────────────────────────────────────────────────────────

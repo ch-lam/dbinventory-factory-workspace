@@ -15,13 +15,24 @@
 # générateur validé contre sa propre idée du format ne prouverait rien.
 #
 # DANGER : le chargement commence par TRUNCATE sur toutes les tables de staging,
-# et vide entièrement les 7 tables de faits (fact_*, toutes dates) avant l'ETL.
+# et vide entièrement les 7 tables de faits (fact_*, toutes dates) et le journal
+# des passages (collect_run) avant l'ETL.
 # Sur le dev, cela effacerait des collectes et un historique que cette machine
 # ne sait pas rejouer. D'où les deux garde-fous ci-dessous, dont un qui interroge la base
 # elle-même plutôt que de croire le nom de la connexion.
 #
 # Usage : load_fixtures.sh [connexion_sqlcl] [--force]
+#         load_fixtures.sh [connexion_sqlcl] [--force] --second-run mssql|postgres
 #         Défaut : DEMO_DBINVENTORY_dbinventory
+#
+# --second-run <moteur> : sur un jeu déjà chargé, charge un SECOND PASSAGE du
+# moteur (#24) : même jour, autre collect_id (COLL_ID_<date>_140000), première
+# cible du périmètre injoignable (generate.mjs --second-run). Il passe par
+# load_info_<moteur>.sh, qui l'enregistre LOADED au journal (le premier passe
+# SUPERSEDED) et l'archive, puis relance l'ETL à la date du jeu, qui remplace
+# le snapshot de cette date (#23). Rien d'autre n'est touché : ni les autres
+# moteurs, ni le périmètre, ni les faits d'une autre date. Le jeu complet se
+# remet en place en relançant ce script sans l'option.
 # =============================================================================
 set -euo pipefail
 
@@ -37,21 +48,59 @@ source "${SCRIPT_DIR}/sqlcl.sh"
 
 DB_CONN="DEMO_DBINVENTORY_dbinventory"
 FORCE=0
-for arg in "$@"; do
-    case "${arg}" in
-        --force) FORCE=1 ;;
-        -*)      echo "ERREUR: option inconnue : ${arg}" >&2; exit 2 ;;
-        *)       DB_CONN="${arg}" ;;
+SECOND_RUN=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --force)      FORCE=1 ;;
+        --second-run)
+            SECOND_RUN="${2:-}"; shift
+            if [[ "${SECOND_RUN}" != mssql && "${SECOND_RUN}" != postgres ]]; then
+                echo "ERREUR: --second-run attend mssql ou postgres." >&2; exit 2
+            fi
+            ;;
+        -*)           echo "ERREUR: option inconnue : $1" >&2; exit 2 ;;
+        *)            DB_CONN="$1" ;;
     esac
+    shift
 done
 
 log() { printf '[%s] %s\n' "$(date '+%H:%M:%S')" "$*"; }
+
+# ETL inventaire puis scoring, à la date du jeu ($1). La date de snapshot est
+# passée EXPLICITEMENT. Avec le défaut trunc(sysdate), la fraîcheur des
+# sauvegardes, les fins de support et data_age_days dériveraient chaque jour,
+# et le fichier de résultats attendus serait faux dès le lendemain de sa capture.
+# whenever sqlerror exit failure : un ETL en erreur doit arreter la chaine,
+# sinon check_baseline.sh capturerait une reference sur une base a moitie
+# chargee.
+run_etl() {
+    local snapshot="$1" etl_sql rc=0
+    log "ETL inventaire puis scoring, au ${snapshot}..."
+    etl_sql="$(mktemp)"
+    cat > "${etl_sql}" <<SQL
+whenever sqlerror exit failure rollback
+set feedback off
+begin
+   pkg_dbinv_inventory.load_all(to_date('${snapshot}', 'YYYY-MM-DD'));
+   pkg_dbinv_scoring.load_all(to_date('${snapshot}', 'YYYY-MM-DD'));
+   commit;
+end;
+/
+exit
+SQL
+    sqlcl_run "${DB_CONN}" "${etl_sql}" || rc=$?
+    rm -f "${etl_sql}"
+    if [[ "${rc}" -ne 0 ]]; then
+        echo "ERREUR: l ETL a echoue (code ${rc}). Rien n a ete capture." >&2
+        exit 1
+    fi
+}
 
 # ── Garde-fou 1 : le nom de la connexion ─────────────────────────────────────
 if [[ "${DB_CONN}" != *DEMO* && "${FORCE}" -ne 1 ]]; then
     echo "ERREUR: « ${DB_CONN} » ne ressemble pas à une connexion de démonstration." >&2
     echo "  Ce script fait TRUNCATE sur toutes les tables de staging et vide les tables" >&2
-    echo "  de faits (fact_*, toutes dates) avant de charger." >&2
+    echo "  de faits (fact_*, toutes dates) et le journal des passages avant de charger." >&2
     echo "  Relancez avec --force si c'est réellement l'intention." >&2
     exit 2
 fi
@@ -90,15 +139,35 @@ if [[ "${SERVICE^^}" != *DEMO* && "${FORCE}" -ne 1 ]]; then
     exit 2
 fi
 
-# ── Génération ───────────────────────────────────────────────────────────────
-log "Génération des CSV..."
-node "${SCRIPT_DIR}/generate.mjs" "${SCRIPT_DIR}/out"
-
 # Le require se fait depuis SCRIPT_DIR, en chemin relatif : sous Git Bash, node
 # est un binaire Windows et ne resout pas « /g/... ». Le sous-shell garde le
 # repertoire courant du script intact.
 SNAPSHOT="$(cd "${SCRIPT_DIR}" && node -e "process.stdout.write(require('./world.json').snapshotDate)")"
 log "Date de snapshot : ${SNAPSHOT}"
+
+# ── Second passage d'un moteur (#24) ─────────────────────────────────────────
+# Produit dans un dossier temporaire, jamais dans out/ (la référence). Seuls
+# les CSV du moteur sont remplacés dans collect/ : le loader les charge par la
+# chaîne réelle, journal et archive compris.
+if [[ -n "${SECOND_RUN}" ]]; then
+    SECOND_DIR="$(mktemp -d)"
+    trap 'rm -f "${IDENT_SQL}"; rm -rf "${SECOND_DIR}"' EXIT
+    log "Génération du second passage ${SECOND_RUN}..."
+    node "${SCRIPT_DIR}/generate.mjs" "${SECOND_DIR}" --second-run "${SECOND_RUN}"
+    mkdir -p "${COLLECT_DIR}"
+    rm -f "${COLLECT_DIR}/${SECOND_RUN}"_*.csv
+    cp "${SECOND_DIR}/${SECOND_RUN}"_*.csv "${COLLECT_DIR}/"
+    export DBINVENTORY_CONN_NAME="${DB_CONN}"
+    log "Chargement du second passage ${SECOND_RUN}..."
+    ( cd "${BIN_DIR}" && "./load_info_${SECOND_RUN}.sh" )
+    run_etl "${SNAPSHOT}"
+    log "Terminé. Journal : select * from collect_run order by engine, loaded_at;"
+    exit 0
+fi
+
+# ── Génération ───────────────────────────────────────────────────────────────
+log "Génération des CSV..."
+node "${SCRIPT_DIR}/generate.mjs" "${SCRIPT_DIR}/out"
 
 # Les loaders lisent ../collect/<table>.csv en relatif depuis bin/. On y dépose
 # les fichiers générés plutôt que de modifier les loaders : c'est la chaîne
@@ -147,6 +216,11 @@ fi
 # le rechargement remette DEMO dans l'état exact du jeu. Avec --force aussi,
 # comme le TRUNCATE du staging (décision du responsable, #22).
 #
+# Le journal des passages (collect_run, #24) est vidé avec eux : comme le
+# staging, c'est une donnée d'exploitation, et les passages qu'il nommerait ne
+# sont plus dans le staging. Les loaders y enregistrent ensuite les passages du
+# jeu, un LOADED par moteur.
+#
 # Rien d'autre n'est touché : ref_* (dérogations, registre applicatif, comptes),
 # dim_date, dim_* / ext_* et la discovery restent en place.
 #
@@ -156,7 +230,7 @@ fi
 # transaction, annulée en entier par « rollback ». Et sql%rowcount donne le
 # nombre de lignes supprimées pour le journal. Le volume d'un jeu de démo rend
 # le coût du DELETE négligeable.
-log "Purge des faits (7 tables, toutes dates)..."
+log "Purge des faits (7 tables, toutes dates) et du journal des passages..."
 PURGE_SQL="$(mktemp)"
 cat > "${PURGE_SQL}" <<'SQL'
 whenever sqlerror exit failure rollback
@@ -176,6 +250,7 @@ begin
    purge('fact_instance_backup');
    purge('fact_backup');
    purge('fact_storage_capacity');
+   purge('collect_run');
    commit;
 end;
 /
@@ -207,33 +282,7 @@ log "Chargement discovery (run du ${SNAPSHOT})..."
 ./load_info_discovery.sh "${SNAPSHOT}"
 
 # ── ETL ──────────────────────────────────────────────────────────────────────
-# La date de snapshot est passée EXPLICITEMENT. Avec le défaut trunc(sysdate),
-# la fraîcheur des sauvegardes, les fins de support et data_age_days
-# dériveraient chaque jour, et le fichier de résultats attendus serait faux dès
-# le lendemain de sa capture.
-log "ETL inventaire puis scoring, au ${SNAPSHOT}..."
-ETL_SQL="$(mktemp)"
-cat > "${ETL_SQL}" <<SQL
-whenever sqlerror exit failure rollback
-set feedback off
-begin
-   pkg_dbinv_inventory.load_all(to_date('${SNAPSHOT}', 'YYYY-MM-DD'));
-   pkg_dbinv_scoring.load_all(to_date('${SNAPSHOT}', 'YYYY-MM-DD'));
-   commit;
-end;
-/
-exit
-SQL
-ETL_RC=0
-sqlcl_run "${DB_CONN}" "${ETL_SQL}" || ETL_RC=$?
-rm -f "${ETL_SQL}"
-# whenever sqlerror exit failure : un ETL en erreur doit arreter la chaine,
-# sinon check_baseline.sh capturerait une reference sur une base a moitie
-# chargee.
-if [[ "${ETL_RC}" -ne 0 ]]; then
-    echo "ERREUR: l ETL a echoue (code ${ETL_RC}). Rien n a ete capture." >&2
-    exit 1
-fi
+run_etl "${SNAPSHOT}"
 
 # ── Triage ───────────────────────────────────────────────────────────────────
 # Les décisions humaines s'appliquent en dernier : elles ont besoin des

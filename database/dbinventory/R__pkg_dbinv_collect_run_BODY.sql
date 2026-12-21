@@ -193,6 +193,17 @@ create or replace package body pkg_dbinv_collect_run as
        where engine = l_engine and collect_id = l_collect_id;
    end retire_run;
 
+   function run_status ( p_engine varchar2, p_collect_id varchar2 ) return varchar2 is
+      l_engine     varchar2(16) := norm_engine(p_engine);
+      l_collect_id varchar2(4000) := trim(p_collect_id);
+      l_status     collect_run.status%type;
+   begin
+      select max(status) into l_status
+        from collect_run
+       where engine = l_engine and collect_id = l_collect_id;
+      return l_status;
+   end run_status;
+
    function current_run ( p_engine varchar2 ) return varchar2 is
       l_engine     varchar2(16) := norm_engine(p_engine);
       l_collect_id varchar2(32);

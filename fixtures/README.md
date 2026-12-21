@@ -78,6 +78,9 @@ sont retirées, et le passage compte 1 cible en échec. Le script remplace les C
 jeu, qui remplace le snapshot de cette date (#23). Oracle, PostgreSQL et leurs lignes du
 journal ne bougent pas. Oracle n'est pas proposé : ses tables de sécurité ne nomment pas
 l'hôte, et retirer une cible y laisserait des lignes qu'aucune collecte réelle ne produit.
+Si le chargement échoue, les CSV du moteur d'avant sont remis dans `collect/` et l'ETL ne
+tourne pas. Un second passage déjà retiré (`rollback_collect.sh`) est refusé par le loader
+avant son `TRUNCATE` (code 3) : staging et journal restent tels quels.
 
 `check_baseline.sh` est alors **rouge**, c'est attendu : les faits MSSQL ont perdu une
 cible. On revient au premier passage par le retour arrière (`rollback_collect.sh`), ou en

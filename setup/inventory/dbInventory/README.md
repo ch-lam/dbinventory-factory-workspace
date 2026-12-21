@@ -107,6 +107,13 @@ Si le **calcul** échoue après le retrait, le journal est juste : il reste à r
 `DBINVENTORY_SNAPSHOT_DATE=<date> ./compute_info_all.sh`. Un passage retiré ne se recharge
 plus. `test/test_rollback_collect.sh` vérifie tout cela sans base.
 
+Un loader lancé sur des CSV d'un passage retiré le refuse **avant** son `TRUNCATE`
+(`bin/_collect_guard.sh`) : il calcule le `collect_id` des CSV comme le fera
+`register_from_staging`, lit son statut au journal (`pkg_dbinv_collect_run.run_status`), et
+sort en code 3 en disant quand, par qui et pourquoi le passage a été retiré. Rien n'est écrit :
+ni le staging, ni le journal. Un journal illisible donne le code 1, sans rien écrire non plus.
+`test/test_load_guard.sh` le vérifie sans base.
+
 ## Les deux entrées de la crontab
 
 | Script | Fait |

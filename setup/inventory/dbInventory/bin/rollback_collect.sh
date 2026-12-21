@@ -222,18 +222,9 @@ shopt -u nullglob
 # Le passage que le loader enregistrera, calculé comme
 # pkg_dbinv_collect_run.register_from_staging : les métadonnées si elles
 # décrivent les données, sinon le plus grand collect_id du staging d'inventaire.
-first_fields() { tr -d '\r' < "$1" | sed -n 's/^"\{0,1\}\([^",]*\)"\{0,1\},.*/\1/p' | grep -v '^$' || true; }
-ANCHOR="$(first_fields "${ARCHIVE}/${ENGINE}_hosts.csv" | LC_ALL=C sort | tail -1)"
-META_ID="" META_ROWS=0
-if [[ -f "${ARCHIVE}/${ENGINE}_collect_run.csv" ]]; then
-    META_ROWS="$(tr -d '\r' < "${ARCHIVE}/${ENGINE}_collect_run.csv" | grep -c . || true)"
-    META_ID="$(first_fields "${ARCHIVE}/${ENGINE}_collect_run.csv" | tail -1)"
-fi
-if [[ "${META_ROWS}" -eq 1 && -n "${META_ID}" && ( -z "${ANCHOR}" || "${ANCHOR}" == "${META_ID}" ) ]]; then
-    ARCHIVED_ID="${META_ID}"
-else
-    ARCHIVED_ID="${ANCHOR}"
-fi
+# Même calcul que le contrôle des loaders (_collect_guard.sh).
+source "${SCRIPT_DIR}/_collect_guard.sh"
+ARCHIVED_ID="$(collect_id_of_csv "${ARCHIVE}" "${ENGINE}")"
 [[ "${ARCHIVED_ID}" == "${TARGET}" ]] \
     || die 3 "l'archive ${ARCHIVE_SHOWN} contient le passage '${ARCHIVED_ID:-aucun collect_id}', pas ${TARGET}. Rien n'a été changé."
 

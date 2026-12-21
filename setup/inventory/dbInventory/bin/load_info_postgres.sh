@@ -20,6 +20,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # chargement commence par TRUNCATE. Voir _dbinventory_env.sh.
 source "${SCRIPT_DIR}/_dbinventory_env.sh"
 dbinv_sqlcl_args
+# Archive par passage et purge à 30 jours (#24).
+source "${SCRIPT_DIR}/_collect_archive.sh"
 
 # Les LOAD lisent ../collect en chemin RELATIF, que SQLcl resout depuis son
 # repertoire courant. Sous cron ce n'est pas bin/ : on s'y place. Un chemin
@@ -78,6 +80,15 @@ parse_load_log() {
 log "Chargement des fichiers .csv PostgreSQL dans Oracle..."
 log "Log : ${LOG_FILE}"
 
+# Métadonnées du passage (#24), écrites par get_info_postgres_all.sh. Une archive
+# d'avant #24, ou un collecteur lancé seul, n'en a pas : un fichier vide les
+# remplace, parce que le LOAD est inconditionnel, et le passage est enregistré
+# avec le collect_id lu dans le staging (pkg_dbinv_collect_run.register_from_staging).
+if [[ ! -f ../collect/postgres_collect_run.csv ]]; then
+    log "Pas de métadonnées de passage (../collect/postgres_collect_run.csv) : passage enregistré sans elles."
+    : > ../collect/postgres_collect_run.csv
+fi
+
 SQLCL_EXIT=0
 sql "${SQLCL_ARGS[@]}" <<'SQLCL_SESSION' 2>&1 | tee "${LOG_FILE}" || SQLCL_EXIT="${PIPESTATUS[0]}"
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
@@ -100,6 +111,7 @@ TRUNCATE TABLE postgres_security_roles;
 TRUNCATE TABLE postgres_sec_role_members;
 TRUNCATE TABLE postgres_security_hba_rules;
 TRUNCATE TABLE postgres_sec_db_privs;
+TRUNCATE TABLE postgres_collect_run;
 
 -- ===========================================================================
 -- SQLcl : configuration du format de chargement
@@ -143,7 +155,23 @@ LOAD postgres_security_hba_rules ../collect/postgres_security_hba_rules.csv
 PROMPT -- LOADING: ../collect/postgres_sec_db_privs.csv
 LOAD postgres_sec_db_privs ../collect/postgres_sec_db_privs.csv
 
--- Commit final pour valider tous les chargements
+-- ===========================================================================
+-- Journal des passages (#24) : métadonnées du passage, puis enregistrement.
+-- Dans la même transaction que les LOAD : un échec annule les deux.
+-- ===========================================================================
+PROMPT -- LOADING: ../collect/postgres_collect_run.csv
+LOAD postgres_collect_run ../collect/postgres_collect_run.csv
+
+SET SERVEROUTPUT ON
+DECLARE
+   l_collect_id varchar2(32);
+BEGIN
+   l_collect_id := pkg_dbinv_collect_run.register_from_staging('POSTGRES');
+   dbms_output.put_line('COLLECT_RUN_ID=' || l_collect_id);
+END;
+/
+
+-- Commit final pour valider tous les chargements et le journal
 COMMIT;
 EXIT;
 SQLCL_SESSION
@@ -177,14 +205,17 @@ parse_load_log "${LOG_FILE}" || {
 }
 
 # =============================================================================
-# Archivage des fichiers .csv PostgreSQL
+# Archivage des fichiers .csv PostgreSQL (#24)
 # =============================================================================
-# Desactive (DBINVENTORY_ARCHIVE=0) par les chargements de test : ils relisent
-# les CSV que le chargement de production a deja archives.
+# Le passage chargé : celui que le journal vient d'enregistrer LOADED.
+COLLECT_RUN_ID="$(tr -d '\r' < "${LOG_FILE}" | sed -n 's/^COLLECT_RUN_ID=//p' | tail -1)"
+log "Passage chargé : ${COLLECT_RUN_ID:-aucun collect_id dans le staging}"
+
+# Desactive (DBINVENTORY_ARCHIVE=0) par les chargements de test, qui relisent
+# les CSV que le chargement de production a deja archives, et par le retour
+# arriere, qui recharge une archive : le passage est enregistre quand meme.
 if [[ "${DBINVENTORY_ARCHIVE:-1}" == "1" ]]; then
-    DIR_TIME=$(date '+%y%m%d%H%M%S')
-    mkdir -p "../collect/${DIR_TIME}"
-    cp ../collect/postgres*.csv "../collect/${DIR_TIME}/"
-    log "Fichiers archives dans ../collect/${DIR_TIME}/"
+    archive_run postgres "${COLLECT_RUN_ID}" 'postgres*.csv'
+    purge_archives postgres "${COLLECT_RUN_ID}"
 fi
 log "Chargement termine."

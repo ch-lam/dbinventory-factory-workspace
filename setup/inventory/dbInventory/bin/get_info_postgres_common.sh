@@ -21,11 +21,19 @@ dbinv_monitoring_pass postgres
 LIST_DIR="${SCRIPT_DIR}/../collect"
 LIST_FILE="${SCRIPT_DIR}/../collect/postgres_database_lists.lst"
 
-# Identifiant de la collecte, au même format que côté Oracle et MSSQL
-# (get_info_oracle_common.sh, get_info_mssql_common.sh). Il porte la date de
-# collecte : c'est lui qui permet de dater la donnée derrière un score
-# (v_entity_collect_date). finalize_lst le préfixe à chaque ligne produite.
-collect_id="COLL_ID_$(date +%Y%m%d)"
+# Identifiant du passage de collecte (#24) : COLL_ID_YYYYMMDD_HH24MISS. Il est
+# fixé UNE fois par passage par get_info_postgres_all.sh (DBINV_COLLECT_ID, voir
+# _collect_run.sh), si bien que l'inventaire et la sécurité d'un même passage le
+# partagent. Lancé seul, le collecteur en génère un, et efface les métadonnées
+# d'un passage précédent, qui ne décrivent plus les CSV. Sa date (substr 9, 8)
+# date la donnée derrière un score (v_entity_collect_date). finalize_lst le
+# préfixe à chaque ligne produite.
+if [[ -n "${DBINV_COLLECT_ID:-}" ]]; then
+    collect_id="${DBINV_COLLECT_ID}"
+else
+    collect_id="COLL_ID_$(date +%Y%m%d_%H%M%S)"
+    rm -f "${LIST_DIR}/postgres_collect_run.csv"
+fi
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 log()     { printf '[%s] %s\n' "$(date '+%H:%M:%S')" "$*"; }

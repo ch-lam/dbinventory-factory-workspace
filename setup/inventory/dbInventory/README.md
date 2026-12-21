@@ -6,7 +6,7 @@ Ce dossier est déployé tel quel sur le serveur de collecte, sous `/inventory/d
 dbInventory/
 ├── .env            secrets et réglages, NON versionné (modèle : .env.example)
 ├── bin/            scripts
-├── collect/        .lst du périmètre, CSV de la dernière collecte, archives datées
+├── collect/        .lst du périmètre, CSV de la dernière collecte, archives <moteur>/<collect_id>/
 └── data/           extraits réels de collecte conservés (voir data/README.md)
 ```
 
@@ -32,7 +32,25 @@ Variables d'exécution, hors `.env` :
 
 - `DBINVENTORY_TARGET` (`prod` par défaut, ou `test`) choisit la base ;
 - `DBINVENTORY_CONN_NAME` passe par une connexion SQLcl nommée à la place du `.env`. C'est la voie du poste de développement et de `fixtures/load_fixtures.sh` ;
-- `DBINVENTORY_ARCHIVE=0` saute l'archive datée des CSV après chargement.
+- `DBINVENTORY_ARCHIVE=0` saute l'archive des CSV après chargement (et sa purge) ; le passage est enregistré au journal quand même ;
+- `DBINVENTORY_ARCHIVE_DAYS` (30 par défaut) : âge au-delà duquel une archive est purgée.
+
+## Passages de collecte, journal et archives (#24)
+
+Un **passage** est une exécution de `get_info_<moteur>_all.sh`. Il a un seul `collect_id`,
+`COLL_ID_YYYYMMDD_HH24MISS`, fixé au départ et partagé par tous les collecteurs du moteur
+(`bin/_collect_run.sh`, variable `DBINV_COLLECT_ID`). Un collecteur lancé seul génère le sien.
+À la fin, `collect/<moteur>_collect_run.csv` donne les métadonnées du passage : `collect_id`,
+moteur, début, fin, nombre de cibles du `.lst`, nombre de cibles en échec (d'après les
+`error_db.lst` de chaque collecteur, cumulés dans `collect/<moteur>_run_errors.lst`).
+
+`load_info_<moteur>.sh` charge ce CSV et enregistre le passage au journal `collect_run` par
+`pkg_dbinv_collect_run` : il devient `LOADED`, le précédent `SUPERSEDED`. Sans ce CSV (archive
+d'avant #24), le passage est enregistré avec le `collect_id` lu dans le staging. Puis il
+archive les CSV du moteur dans `collect/<moteur>/<collect_id>/`, et supprime les archives de
+plus de 30 jours, sauf celle du passage courant ; les anciens dossiers `collect/<yymmddHHMMSS>/`
+suivent la même règle. `test/test_collect_run.sh` et le scénario 8 de
+`test/test_get_info_mssql.sh` le vérifient sans base.
 
 ## Les deux entrées de la crontab
 

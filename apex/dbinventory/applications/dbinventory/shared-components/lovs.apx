@@ -225,6 +225,46 @@ lov discovery-license (
     }
 )
 
+lov collect-run-engine (
+    name: COLLECT_RUN_ENGINE
+    source {
+        type: sqlQuery
+        sqlQuery:
+            ```sql
+            select d, r
+              from ( select '- All -'    d, cast(null as varchar2(16)) r, 0 ord from dual
+                      union all select 'Oracle',     'ORACLE',   1 from dual
+                      union all select 'MS SQL',     'MSSQL',    2 from dual
+                      union all select 'PostgreSQL', 'POSTGRES', 3 from dual )
+             order by ord
+            ```
+    }
+    columnMapping {
+        return: R
+        display: D
+    }
+)
+
+lov collect-run-status (
+    name: COLLECT_RUN_STATUS
+    source {
+        type: sqlQuery
+        sqlQuery:
+            ```sql
+            select d, r
+              from ( select '- All -'    d, cast(null as varchar2(16)) r, 0 ord from dual
+                      union all select 'Loaded',     'LOADED',     1 from dual
+                      union all select 'Superseded', 'SUPERSEDED', 2 from dual
+                      union all select 'Retired',    'RETIRED',    3 from dual )
+             order by ord
+            ```
+    }
+    columnMapping {
+        return: R
+        display: D
+    }
+)
+
 lov discovery-platform (
     name: DISCOVERY_PLATFORM
     source {

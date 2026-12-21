@@ -528,6 +528,24 @@ list navigation-menu (
         }
     )
 
+    entry collect-runs (
+        label: Collect Runs
+        icon {
+            imageIconCssClasses: fa-history
+        }
+        layout {
+            sequence: 95
+        }
+        link {
+            target: {
+                page: 60
+            }
+        }
+        security {
+            authorizationScheme: @any-role
+        }
+    )
+
     entry derogations (
         label: Derogations
         icon {

@@ -519,7 +519,9 @@ create or replace package body pkg_dbinv_inventory as
    end load_dimensions;
 
    -- ===============================================================
-   -- Fact loaders (dated, idempotent per snapshot_date)
+   -- Fact loaders (dated; load_facts empties the date first, so the MERGEs
+   -- below insert; they stay MERGEs because several of them write the same
+   -- table in one run, and a key met twice keeps its last value as before)
    -- ===============================================================
 
    procedure load_fact_storage_capacity ( p_snapshot_date in date ) is
@@ -806,6 +808,17 @@ create or replace package body pkg_dbinv_inventory as
 
    procedure load_facts ( p_snapshot_date in date default trunc(sysdate) ) is
    begin
+      -- A run REPLACES the snapshot of its date (#23). A MERGE alone never
+      -- deletes, so a second run the same day kept the rows of an object gone
+      -- from the collect. Only this date is touched; no FK points at these
+      -- tables. No commit here: the caller's transaction (load_all) covers the
+      -- delete and the reload, so a failure rolls both back and the previous
+      -- snapshot of the date survives.
+      delete from fact_storage_capacity where snapshot_date = p_snapshot_date;
+      delete from fact_backup           where snapshot_date = p_snapshot_date;
+      delete from fact_instance_backup  where snapshot_date = p_snapshot_date;
+      delete from fact_config_parameter where snapshot_date = p_snapshot_date;
+
       load_dim_date(p_snapshot_date);
       load_fact_storage_capacity(p_snapshot_date);
       load_fact_backup(p_snapshot_date);

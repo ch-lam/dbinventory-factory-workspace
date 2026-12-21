@@ -142,6 +142,11 @@ Choix du responsable, repris du dépôt `dbinventory` :
   `REQUIRED`, succès = `NOT_REQUIRED`, autre erreur = `UNKNOWN` (consignée). La mesure prime sur la
   table d'audit ; `UNKNOWN` ou absence de ligne = non mesuré, règle d'avant. Une base `NOT_REQUIRED` sans
   table échoue `ORACLE_NETWORK_UNENCRYPTED_CLIENT` (ligne `*`). Test : `setup/inventory/dbInventory/test/net_mode_probe_test.sh`.
+- **L'ETL remplace le snapshot de sa date (#23)** : `pkg_dbinv_inventory.load_facts` et chaque étape
+  de `pkg_dbinv_scoring` (`load_findings`, `load_compliance`, `load_scoring`) suppriment les lignes de
+  `p_snapshot_date` de la table qu'ils écrivent avant de la recharger ; seul `load_all` committe, un échec
+  rend l'ancien snapshot. Les autres dates ne sont jamais touchées. `load_findings` seul laisse la date sans
+  dérogations : toujours le faire suivre de `apply_exceptions`.
 - **MR empilées** : une MR dont la base vient d'être mergée se re-cible sur `main`, sinon elle
   se merge dans une branche morte. C'est arrivé à la PR #42 de `dbinventory`.
 - **Collecte sécurité Oracle : droits de `MONITORING` (non-CDB) et de `C##MONITORING` (CDB)** :

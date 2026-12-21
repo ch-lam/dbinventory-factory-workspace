@@ -40,6 +40,17 @@ LOG_FILE="${LOG_DIR}/load_mssql_$(date '+%Y%m%d_%H%M%S').log"
 
 log() { printf '[%s] %s\n' "$(date '+%H:%M:%S')" "$*"; }
 
+# Mail d'erreur de tous les échecs du loader, refus du garde-fou compris :
+# défini avant lui.
+send_error_mail() {
+    local subject="$1" body="$2"
+    mailx -s "${subject}" "${MAIL_TO}" <<EOF
+${body}
+
+Log complet : ${LOG_FILE}
+EOF
+}
+
 # Parse le log SQLcl et reporte les erreurs par fichier CSV.
 # Utilise les lignes de synthèse SQLcl (WARNING / #INFO rows in error / ORA-).
 # Retourne 1 si au moins une erreur détectée.
@@ -85,8 +96,18 @@ log "Log : ${LOG_FILE}"
 # Un passage retiré (RETIRED) est refusé ICI, avant toute écriture : le TRUNCATE
 # ci-dessous est du DDL, validé même si register_from_staging refuse ensuite le
 # passage (ORA-20803), et le staging resterait vide. Code 3 : refus, 1 : journal
-# illisible ; dans les deux cas rien n'est écrit (_collect_guard.sh).
-collect_guard mssql || exit $?
+# illisible ; dans les deux cas rien n'est écrit (_collect_guard.sh), et le mail
+# d'erreur part comme pour les autres échecs. Le message du garde-fou va dans
+# LOG_FILE, que le mail cite. Un mail qui ne part pas (pas de mailx) ne change
+# pas le code de sortie.
+GUARD_RC=0
+GUARD_OUT="$(collect_guard mssql 2>&1)" || GUARD_RC=$?
+printf '%s\n' "${GUARD_OUT}"
+if [[ "${GUARD_RC}" -ne 0 ]]; then
+    printf '%s\n' "${GUARD_OUT}" > "${LOG_FILE}"
+    send_error_mail "dbInventory MSSQL — $(collect_guard_subject "${GUARD_RC}")" "${GUARD_OUT}" || true
+    exit "${GUARD_RC}"
+fi
 
 # Métadonnées du passage (#24), écrites par get_info_mssql_all.sh. Une archive
 # d'avant #24, ou un collecteur lancé seul, n'en a pas : un fichier vide les
@@ -219,15 +240,6 @@ SQLCL_SESSION
 # Analyse du log
 # =============================================================================
 log "Analyse du log de chargement..."
-
-send_error_mail() {
-    local subject="$1" body="$2"
-    mailx -s "${subject}" "${MAIL_TO}" <<EOF
-${body}
-
-Log complet : ${LOG_FILE}
-EOF
-}
 
 if [[ "${SQLCL_EXIT}" -ne 0 ]]; then
     log "SQLcl a terminé avec une erreur (code ${SQLCL_EXIT}) — voir ${LOG_FILE}"

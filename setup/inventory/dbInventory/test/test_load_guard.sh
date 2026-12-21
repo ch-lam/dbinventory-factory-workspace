@@ -15,6 +15,10 @@
 # passage RETIRED → code 3, message (quand, qui, pourquoi), aucune session donc
 # aucun TRUNCATE, collect/ intact ; journal illisible → code 1, aucune
 # session ; passage SUPERSEDED, inconnu ou sans collect_id → session lancée.
+# Mail (faux mailx de test/fake/, qui range sujet et corps dans ${T}/mail) :
+# un refus (RETIRED ou journal illisible) envoie le mail d'erreur du loader,
+# sujet explicite et message du garde-fou dans le corps ; un passage chargé
+# n'en envoie aucun ; sans mailx, le refus garde son code et n'écrit rien.
 #
 # Usage : bash test/test_load_guard.sh
 # =============================================================================
@@ -35,6 +39,11 @@ has() { # <libellé> <motif> <texte>
 
 GOOD=COLL_ID_20260901_020000
 BAD=COLL_ID_20260901_140000
+
+# Sans mailx : un faux qui répond comme un shell sans la commande.
+mkdir -p "${T}/nomail"
+printf '#!/bin/bash\necho "mailx: command not found" >&2\nexit 127\n' > "${T}/nomail/mailx"
+chmod +x "${T}/nomail/mailx"
 
 # ── Faux sql ──────────────────────────────────────────────────────────────────
 mkdir -p "${T}/fakebin"
@@ -69,7 +78,7 @@ export DBINVENTORY_CONN_NAME=FAKE_CONN DBINVENTORY_ENV_FILE="${T}/absent.env" DB
 # prepare <moteur> <collect_id des données> : arbre neuf
 prepare() {
     local engine="$1" cid="$2"
-    rm -rf "${T}/bin" "${T}/collect" "${T}/sessions" "${T}/sql_calls" "${T}/guard.sql"
+    rm -rf "${T}/bin" "${T}/collect" "${T}/sessions" "${T}/sql_calls" "${T}/guard.sql" "${T}/mail"
     mkdir -p "${T}/bin" "${T}/collect" "${T}/sessions"
     cp "${BIN_SRC}/load_info_${engine}.sh" "${BIN_SRC}/_dbinventory_env.sh" \
        "${BIN_SRC}/_collect_archive.sh" "${BIN_SRC}/_collect_guard.sh" "${T}/bin/"
@@ -84,6 +93,8 @@ prepare() {
 snapshot_collect() { ( cd "${T}/collect" && find . -type f | LC_ALL=C sort | xargs md5sum ); }
 unchanged() { snapshot_collect | diff -q - "${T}/before" > /dev/null && echo oui || echo non; }
 calls() { if [[ -f "${T}/sql_calls" ]]; then grep -c -- "$1" "${T}/sql_calls"; else echo 0; fi; }
+mails() { if [[ -f "${T}/mail" ]]; then grep -c '^SUBJECT: ' "${T}/mail"; else echo 0; fi; }
+subject() { sed -n 's/^SUBJECT: //p' "${T}/mail" 2>/dev/null | tail -1; }
 truncates() { cat "${T}/sessions/"*.sql 2>/dev/null | grep -c 'TRUNCATE TABLE' || true; }
 
 run() { # run <moteur>
@@ -113,6 +124,7 @@ check "aucun fichier : vide" "" "$(collect_id_of_csv "${D}" mssql)"
 
 for engine in mssql oracle postgres; do
     E="$(printf '%s' "${engine}" | tr '[:lower:]' '[:upper:]')"
+    case "${engine}" in mssql) L=MSSQL ;; oracle) L=Oracle ;; postgres) L=PostgreSQL ;; esac
 
     echo "== ${engine} : passage RETIRED refusé avant toute écriture"
     prepare "${engine}" "${BAD}"
@@ -124,6 +136,14 @@ for engine in mssql oracle postgres; do
     check "${engine} RETIRED : journal lu, aucune session TRUNCATE + LOAD" "1 0 0" \
           "$(calls guard) $(calls session) $(truncates)"
     check "${engine} RETIRED : collect/ intact (pas même le fichier de métadonnées)" oui "$(unchanged)"
+    check "${engine} RETIRED : un mail d'erreur" 1 "$(mails)"
+    check "${engine} RETIRED : sujet du mail" "dbInventory ${L} — passage retiré, chargement refusé" "$(subject)"
+    M="$(cat "${T}/mail" 2>/dev/null)"
+    has   "${engine} RETIRED : corps = message du garde-fou (passage, quand, qui, pourquoi)" \
+          "le passage ${BAD} du moteur ${E} a été retiré le 2026-09-01 15:00:00 par tester : cible injoignable" "${M}"
+    has   "${engine} RETIRED : le mail cite le log" "Log complet : ${T}/bin/logs/load_${engine}_" "${M}"
+    LOGF="$(sed -n 's/^Log complet : //p' "${T}/mail" | tail -1)"
+    has   "${engine} RETIRED : le log cité existe et porte le refus" "il ne se recharge pas" "$(cat "${LOGF}" 2>/dev/null)"
     G="$(cat "${T}/guard.sql" 2>/dev/null)"
     has   "${engine} lecture : whenever sqlerror" "whenever sqlerror exit failure" "${G}"
     has   "${engine} lecture : run_status du passage des CSV" \
@@ -137,6 +157,7 @@ for engine in mssql oracle postgres; do
         FAKE_STATUS="${st}" FAKE_LOADED="${GOOD}" run "${engine}"
         check "${engine} ${st} : code 0" 0 "${RC}"
         check "${engine} ${st} : journal lu puis une session" "1 1" "$(calls guard) $(calls session)"
+        check "${engine} ${st} : aucun mail" 0 "$(mails)"
     done
     has   "${engine} : la session commence bien par les TRUNCATE" "TRUNCATE TABLE ${engine}_hosts;" \
           "$(cat "${T}/sessions/"*.sql)"
@@ -149,9 +170,23 @@ for engine in mssql oracle postgres; do
     check "${engine} erreur SQL : code 1" 1 "${RC}"
     has   "${engine} erreur SQL : message" "lecture du journal impossible" "${OUT}"
     check "${engine} erreur SQL : aucune session, collect/ intact" "0 oui" "$(calls session) $(unchanged)"
+    check "${engine} erreur SQL : un mail, sujet explicite" \
+          "1 dbInventory ${L} — journal des passages illisible, chargement refusé" "$(mails) $(subject)"
+    has   "${engine} erreur SQL : l'erreur SQLcl dans le corps" "PLS-00302" "$(cat "${T}/mail" 2>/dev/null)"
     prepare "${engine}" "${GOOD}"
     FAKE_GUARD_OUT="java.io.IOException: Fonction incorrecte" run "${engine}"
     check "${engine} IOException rendue 0 : code 1, aucune session" "1 0" "${RC} $(calls session)"
+    check "${engine} IOException rendue 0 : un mail" 1 "$(mails)"
+
+    echo "== ${engine} : sans mailx, le refus garde son code et n'écrit rien"
+    prepare "${engine}" "${BAD}"
+    PATH="${T}/nomail:${PATH}" FAKE_STATUS=RETIRED run "${engine}"
+    check "${engine} sans mailx : code 3, aucune session, collect/ intact" "3 0 oui" \
+          "${RC} $(calls session) $(unchanged)"
+    has   "${engine} sans mailx : l'échec de mailx est visible" "mailx: command not found" "${OUT}"
+    prepare "${engine}" "${GOOD}"
+    PATH="${T}/nomail:${PATH}" FAKE_GUARD_RC=1 FAKE_GUARD_OUT="ORA-00942" run "${engine}"
+    check "${engine} sans mailx, journal illisible : code 1, aucune session" "1 0" "${RC} $(calls session)"
 done
 
 echo "== Raison qui cite un ORA- : toujours un refus, pas une erreur de lecture"
@@ -163,7 +198,7 @@ has   "raison affichée" "par tester : ORA-01555 pendant la collecte ; il ne se 
 echo "== Aucun collect_id dans les CSV : pas de lecture, chargement comme avant"
 prepare mssql ""
 run mssql
-check "code 0, journal non lu, une session" "0 0 1" "${RC} $(calls guard) $(calls session)"
+check "code 0, journal non lu, une session, aucun mail" "0 0 1 0" "${RC} $(calls guard) $(calls session) $(mails)"
 
 echo
 if ((fails)); then echo "ÉCHEC : ${fails} contrôle(s) en échec"; exit 1; fi

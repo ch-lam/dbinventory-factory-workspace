@@ -23,6 +23,10 @@
 #         0  passage absent du journal, ou non RETIRED, ou aucun collect_id ;
 #         3  passage RETIRED : message (quand, qui, pourquoi), rien n'est écrit ;
 #         1  lecture du journal impossible : rien n'est écrit non plus.
+#   collect_guard_subject <code>
+#       Le sujet du mail d'erreur d'un refus, sans le préfixe « dbInventory
+#       <MOTEUR> — » : le loader l'envoie avec son send_error_mail, comme ses
+#       autres échecs (un refus sous cron ne doit pas être muet).
 #
 # Outillage portable (AGENTS.md) : SQLcl lit son stdin dans un vrai fichier
 # vide, son script lui est passé en chemin Windows sous Git Bash (cygpath -m),
@@ -124,4 +128,11 @@ SQL
 
     log "Passage ${engine_uc} ${cid} : ${status} au journal, chargement autorisé."
     return 0
+}
+
+collect_guard_subject() {
+    case "$1" in
+        3) printf '%s' "passage retiré, chargement refusé" ;;
+        *) printf '%s' "journal des passages illisible, chargement refusé" ;;
+    esac
 }
